@@ -50,6 +50,19 @@
     return b;
   }
 
+  let lastDone=null;
+  // Shared with other voice features: report a finished job the same way.
+  window.hkVoiceReport=function(heard,msg,ok,snapBefore,sayText){
+    let entry=log({heard,understood:msg,did:msg,status:ok?'ok':'bad'});
+    if(ok&&snapBefore){undoSnap=snapBefore;undoLog=entry;savesSince=1;lastDone={heard};}
+    banner((ok?'✅ ':'⚠️ ')+esc(msg),ok?'ok':'bad',ok?[['↩️ Wapas lo','hkVoiceUndo()'],['🧾 Record','openVoiceLog()']]:[['🧾 Record','openVoiceLog()']]);
+    speak(sayText||(ok?'ہو گیا':'نہیں ہوا'));
+  };
+  window.hkVoiceSnap=()=>snap();
+  window.hkVoiceLast=()=>lastDone&&undoSnap?lastDone:null;
+  window.hkVoiceBanner=(h,c,b)=>banner(h,c,b);
+  window.hkVoiceLogAdd=e=>log(e);
+
   // ── Undo: put the data back as it was before the save ──
   const KEEP=['nextId','orderCounter','purchaseCounter','labourCounter','receiptCounter','challanCounter','quoteCounter'];
   let undoSnap=null,undoLog=null,savesSince=0;
@@ -128,6 +141,7 @@
     let r=check();
     if(r&&r.ok){
       undoSnap=s;undoLog=entry;savesSince=savesSince-n0>0?1:0;
+      let le=get(LOG,[]).find(x=>x.id===entry);lastDone={heard:le?le.heard:''};
       patch(entry,{did:r.msg,status:'ok'});
       banner('✅ '+esc(r.msg),'ok',[['↩️ Wapas lo','hkVoiceUndo()'],['🧾 Record','openVoiceLog()']]);
       speak(r.say||'ہو گیا');
