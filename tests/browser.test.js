@@ -1560,6 +1560,48 @@ test('phone khata rows, payment form starts empty with quick amounts, one balanc
   assert.ok(/hisaab saaf/.test(r.after),r.after);
 });
 
+test('hukm box: type or speak, shows what it will do, then does it (save, wapas, status, new party, call)',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    parties=[{id:1,name:'Aziz',phone:'0300 1112223',openingBalance:50000}];suppliers=[{id:5,name:'Imran',payments:[]}];
+    orders=[{id:9,orderNo:'ORD-21',partyId:1,date:'2026-11-01',orderTotal:1000,payments:[],status:'cutting'}];saveAll();
+    let out={bar:!!document.getElementById('hkCmdBar'),mic:document.getElementById('hkMicBtn')?.getAttribute('onclick')};
+    const D=hkCmdDescribe;
+    out.d=[D('Aziz ka khata'),D('payment Aziz 20 hazar'),D('order 21 ready'),D('nayi party saleem 03001234567'),D('Aziz ko call'),D('wapas'),D('Aziz ka order 45 80 5'),D('kuch bhi')];
+    // Typing in the box: preview then Enter.
+    openCommand();await wait(30);
+    let inp=document.getElementById('hkCmdIn');inp.value='Aziz ka khata';inp.dispatchEvent(new Event('input'));
+    out.will=document.getElementById('hkCmdWill').innerText;
+    inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));await wait(150);
+    out.ledger=document.getElementById('partyLedgerModal').classList.contains('open');
+    out.boxHidden=document.getElementById('hkCmd').className==='hk-cmd';
+    await hkCmdRun('wapas');await wait(60);out.closed=!document.getElementById('partyLedgerModal').classList.contains('open');
+    await hkCmdRun('order 21 ready');await wait(60);out.status=orders[0].status;
+    await hkCmdRun('nayi party saleem 0300 4445556');await wait(120);
+    out.form=[document.getElementById('partyName').value,document.getElementById('partyPhone').value];
+    await hkCmdRun('save karo');await wait(120);
+    out.saved=parties.map(p=>p.name);
+    await hkCmdRun('payment Aziz 20 hazar');await wait(200);
+    out.payAmt=document.getElementById('payAmount')?.value;
+    await hkCmdRun('save karo');await wait(150);
+    out.bal=getPartyBalance(parties[0]);
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    await hkCmdRun('madad');out.help=document.getElementById('hkCmdList').innerText.includes('save karo');closeCommand();
+    let hist=JSON.parse(localStorage.getItem('hk_cmd_hist')||'[]');out.hist=hist[0];
+    return out;
+  });
+  assert.strictEqual(r.bar,true);assert.strictEqual(r.mic,'openCommand({voice:true})');
+  assert.deepStrictEqual(r.d,['📒 Aziz ka khata kholun','💵 Aziz ki payment Rs.20,000 likhun','🏭 ORD-21 (Aziz) → ready','👤 Nayi party: Saleem · 03001234567',
+    '📞 Aziz ko call — 0300 1112223','↩️ Wapas jaun','📋 Order mein darwaze: 45x80×5','🔍 "kuch bhi" talash karun']);
+  assert.ok(/Ye karunga: 📒 Aziz ka khata kholun/.test(r.will),r.will);
+  assert.strictEqual(r.ledger,true);assert.strictEqual(r.boxHidden,true);assert.strictEqual(r.closed,true);
+  assert.strictEqual(r.status,'ready');
+  assert.deepStrictEqual(r.form,['Saleem','03004445556']);
+  assert.deepStrictEqual(r.saved,['Aziz','Saleem']);
+  assert.strictEqual(r.payAmt,'20000');assert.strictEqual(r.bal,31000);
+  assert.strictEqual(r.help,true);assert.strictEqual(r.hist,'madad');
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));

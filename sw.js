@@ -4,7 +4,7 @@
 // away; libraries and icons come from the saved copy.
 // Change CACHE_VERSION whenever files are added to APP_SHELL.
 
-const CACHE_VERSION = 'v43';
+const CACHE_VERSION = 'v44';
 const CACHE_NAME = 'hk-wood-doors-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 4000;
 const APP_SHELL = [
@@ -43,6 +43,7 @@ const APP_SHELL = [
   './js/mazdoori.js',
   './js/khata3.js',
   './js/polish.js',
+  './js/command.js',
   './js/notify.js',
   './js/menu.js',
   './js/lang.js',
