@@ -112,9 +112,15 @@
     try{let h=JSON.parse(localStorage.getItem(HIST)||'[]').filter(x=>x!==t);h.unshift(t);localStorage.setItem(HIST,JSON.stringify(h.slice(0,8)));}catch(e){}
   }
   function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+  const STOP_RE=/^(bas|ruk jao|sunna band|listening band|ho gaya|ho gya|بس|رک جاؤ|ہو گیا)\b/;
   async function run(raw,alts){
     raw=String(raw||'').trim();if(!raw)return;
-    if(has(low(raw),STOP)&&!document.getElementById('orderModal')?.classList.contains('open')){stopListening();hide();showToast('🎤 Theek hai — band');return 'stop';}
+    if(STOP_RE.test(low(raw))){
+      stopListening();hide();
+      if(document.getElementById('orderModal')?.classList.contains('open'))window.applyVoiceText(raw,alts);
+      else showToast('🎤 Theek hai — band');
+      return 'stop';
+    }
     remember(raw);
     let x=extra(raw);
     if(x){
@@ -124,7 +130,6 @@
     }
     afterRun();
     window.applyVoiceText(raw,alts);
-    if(has(low(raw),STOP))stopListening();
     return 'voice';
   }
   window.hkCmdRun=run;
@@ -183,7 +188,8 @@
     let i=document.getElementById('hkCmdIn');i.value='';preview();
     document.getElementById('hkCmdLag').checked=lagatar;
     try{closeDrawer&&closeDrawer();}catch(e){}
-    if(opts&&opts.voice)hkCmdListen();else setTimeout(()=>i.focus(),50);
+    if(opts&&opts.pill){pill('Boliye… ("bas" par ruke)');hkCmdListen();}
+    else if(opts&&opts.voice)hkCmdListen();else setTimeout(()=>i.focus(),50);
   };
   window.hkCmdOpenFull=function(){stopListening();openCommand();};
   function hide(){let b=document.getElementById('hkCmd');if(b)b.className='hk-cmd';}
@@ -208,17 +214,19 @@
     let m=document.getElementById('hkCmdMic');if(m)m.classList.add('on');
     let w=document.getElementById('hkCmdWill');if(w&&!document.getElementById('hkCmdIn').value)w.innerHTML='🎤 Boliye…';
     if(nsr)return nativeOnce(nsr);
-    rec=new SR();rec.lang='ur-PK';rec.interimResults=true;rec.maxAlternatives=5;
+    rec=new SR();rec.lang='ur-PK';rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=!!lagatar;
     let done=false;
     rec.onresult=e=>{
-      let r=e.results[e.results.length-1],t=r[0].transcript;
-      write(t,r.isFinal);
-      if(r.isFinal&&!done){done=true;let alts=[...r].slice(1).map(a=>a.transcript);setTimeout(()=>run(t,alts),450);}
+      for(let k=e.resultIndex;k<e.results.length;k++){
+        let r=e.results[k],t=r[0].transcript;
+        write(t,r.isFinal);
+        if(r.isFinal&&t.trim()){done=true;let alts=[...r].slice(1).map(a=>a.transcript);setTimeout(()=>run(t,alts),120);}
+      }
     };
     rec.onerror=e=>{if(e.error==='not-allowed'){stopListening();showToast('⚠️ Mic ki ijazat dein (browser settings)');}};
     rec.onend=()=>{
       rec=null;
-      if(listening==='on'&&lagatar){setTimeout(()=>{if(listening==='on'&&lagatar)hkCmdListen();},done?900:300);return;}
+      if(listening==='on'&&lagatar){setTimeout(()=>{if(listening==='on'&&lagatar)hkCmdListen();},150);return;}
       stopListening();
     };
     try{rec.start();}catch(e){}
@@ -233,7 +241,7 @@
       if(!mm.length){stopListening();return;}
       write(mm[0],true);
       let res=await run(mm[0],mm.slice(1));
-      if(res!=='stop'&&lagatar&&listening==='on')setTimeout(()=>{if(listening==='on')hkCmdListen();},900);
+      if(res!=='stop'&&lagatar&&listening==='on')setTimeout(()=>{if(listening==='on')hkCmdListen();},300);
       else stopListening();
     }catch(e){stopListening();}
   }
