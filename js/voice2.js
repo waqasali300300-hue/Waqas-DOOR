@@ -134,7 +134,7 @@
     let party=findByName(parties,t),karigar=findByName(karigars,t);
     let size=(t.match(/(\d+(?:\.\d+)?)\s*(?:x|×|by|بائی|ضرب)\s*(\d+(?:\.\d+)?)/i)||[]);
     let orderNo=(t.match(/(?:order|ord|آرڈر)\s*(?:no|number|نمبر)?\s*[-#]?\s*(\d+)/i)||[])[1];
-    if(has(t,W.karigarPay)&&karigar)return {kind:'karigarPay',karigar,amount};
+    if(karigar&&(has(t,W.karigarPay)||(amount&&/\b(do|de do|dedo|diye|diya|dena)\b|دو|دے دو|دیے|دیا/.test(t))))return {kind:'karigarPay',karigar,amount};
     // Supplier money: "Aziz ne Imran ko 5 lakh diye" (lagwayi) or "Imran ko 3 lakh diye".
     let supplier=typeof suppliers!=='undefined'?findByName(suppliers,t):null;
     if(supplier&&(has(t,W.gave)||has(t,W.payment))){

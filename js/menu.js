@@ -70,7 +70,7 @@
           <button onclick="closeDrawer();${pay}"><span>💳</span>Payment</button>
           <button onclick="closeDrawer();openExpenseModal()"><span>🧾</span>Kharcha</button>
           <button onclick="closeDrawer();openPartyModal()"><span>👤</span>Party</button></div>
-        ${window.startVoice?`<button class="hk-menu-voice" onclick="closeDrawer();startVoice()"><span class="hk-mv-i">🎤</span><span class="hk-mv-t"><b>Bol kar kholein</b><small>maslan: "Aziz ka khata", "kul hisaab"</small></span></button>`:''}
+        ${window.startVoice?`<button class="hk-menu-voice" onclick="closeDrawer();window.openCommand?openCommand({voice:true}):startVoice()"><span class="hk-mv-i">🎤</span><span class="hk-mv-t"><b>Boliye ya likhiye</b><small>maslan: "Aziz ka khata", "save karo"</small></span></button>`:''}
         <div class="hk-menu-find" id="hkMenuFind"></div>
         <div class="hk-menu-recent" id="hkMenuRecent"></div>
         <div class="hk-menu-sec hk-menu-fav" id="hkMenuFav" hidden><div class="hk-menu-title">⭐ Aksar istemal <small class="hk-pin-hint">kisi bhi button ko dabaye rakhein → 📌 upar lag jayega</small></div><div class="hk-menu-grid"></div></div>
