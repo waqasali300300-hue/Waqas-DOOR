@@ -1663,6 +1663,58 @@ test('voice fills the right place: plain door talk, number words, order/payment/
   assert.deepStrictEqual(r2.d,['📋 Naya order: 39x78×5','📋 Naya order: 39x78×5','👷 Rafiq ko mazdoori Rs.3,000']);
 });
 
+test('voice finishes the job: auto save after countdown, checks it, stop, undo, order on bas, record',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    hkVoiceCountdown(300);hkVoiceSpeak(false);localStorage.removeItem('hk_voice_log');
+    parties=[{id:1,name:'Aziz',phone:'0300',openingBalance:50000}];karigars=[{id:7,name:'Rafiq'}];
+    labours=[{id:30,karigarId:7,totalCost:5000,paid:0,date:'2026-12-01'}];orders=[];expenses=[];bankTransactions=[];saveAll();
+    let out={};
+    // Payment: fills, counts down, saves by itself, checks.
+    applyVoiceText('payment Aziz 20 hazar');await wait(1200);
+    out.bal=getPartyBalance(parties[0]);out.banner=document.getElementById('hkVRes')?.innerText.replace(/\s+/g,' ');
+    // Undo.
+    hkVoiceUndo();await wait(100);out.afterUndo=getPartyBalance(parties[0]);
+    // Stop before it saves.
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    applyVoiceText('kharcha bijli 5000');await wait(350);hkVoiceStop();await wait(700);
+    out.stopped=[expenses.length,document.getElementById('expenseModal').classList.contains('open')];
+    closeModal('expenseModal');
+    // Kharcha saved by itself.
+    applyVoiceText('kharcha chai 500');await wait(1200);out.exp=expenses.map(e=>e.amount);
+    // Karigar.
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    applyVoiceText('Rafiq ko 3000 do');await wait(1300);out.kar=labours[0].paid;
+    // No amount: asks for it, does not save.
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    applyVoiceText('payment Aziz');await wait(700);out.ask=document.getElementById('hkVRes')?.innerText.includes('raqam boliye');
+    // Then the amount spoken into the open payment form is saved too.
+    applyVoiceText('10 hazar');await wait(1400);out.bal2=getPartyBalance(parties[0]);
+    // Order: dictate, then "bas" saves it.
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    applyVoiceText('Aziz ka order 39 ke 5 darwaze');await wait(300);
+    applyVoiceText('bas');await wait(1300);
+    out.order=[orders.length,orders[0]&&orders[0].partyId,document.getElementById('hkVRes')?.innerText.includes('ban gaya')];
+    // Record.
+    let log=hkVoiceLog();
+    out.log=log.map(e=>e.status);
+    openVoiceLog();await wait(50);out.logScreen=document.querySelectorAll('#hkVLogB .hk-vlog-row').length;
+    out.menu=!!document.getElementById('hkVLogBtn');
+    return out;
+  });
+  assert.strictEqual(r.bal,30000);
+  assert.ok(/✅ Aziz ki payment Rs.20,000 likh di — ab baqi Rs.30,000/.test(r.banner),r.banner);
+  assert.strictEqual(r.afterUndo,50000);
+  assert.deepStrictEqual(r.stopped,[0,true]);
+  assert.deepStrictEqual(r.exp,[500]);
+  assert.strictEqual(r.kar,3000);
+  assert.strictEqual(r.ask,true);
+  assert.strictEqual(r.bal2,40000);
+  assert.deepStrictEqual(r.order,[1,1,true]);
+  assert.ok(r.log.includes('ok')&&r.log.includes('undone')&&r.log.includes('stopped'),JSON.stringify(r.log));
+  assert.ok(r.logScreen>=7,String(r.logScreen));assert.strictEqual(r.menu,true);
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
