@@ -70,7 +70,7 @@
   window.hkSingleDoors=singleDoors;
   function doorsFrom(t){
     let out=[];
-    nums(String(t),true).split(/,|،|\baur\b|\bphir\b|اور|پھر|\n/).forEach(seg=>{
+    nums(String(t),true).replace(/\b([1-5]\d)([6-9]\d)\b/g,'$1 $2').split(/,|،|\baur\b|\bphir\b|اور|پھر|\n/).forEach(seg=>{
       let p=window.hkParseDoors?hkParseDoors(seg):[];
       if(p.length&&/jori|جوڑی|pair/.test(seg))p.forEach(l=>l.jori=true);
       out.push(...(p.length?p:singleDoors(seg)));

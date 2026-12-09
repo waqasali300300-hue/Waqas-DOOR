@@ -865,3 +865,29 @@ body:has(.hk-cmd.full) .hk-fab{display:none;}
 .hk-vlog-row.bad b{color:#b91c1c;}
 .hk-vlog-row.undone b{text-decoration:line-through;opacity:.7;}
 #hkCmdLogLink{margin:0 2px 6px;}
+/* ── Roznamcha ── */
+.hk-dz-heard{font-size:12px;color:var(--gray-500);margin-bottom:8px;}
+.hk-dz-row{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+.hk-dz-row small{display:block;font-size:10.5px;color:var(--gray-500);}
+.hk-dz-row .form-input{padding:7px 8px;font-weight:800;text-align:right;}
+.hk-dz-new{display:inline!important;background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 6px;margin-left:4px;}
+.hk-dz-total{display:flex;justify-content:space-between;padding:9px 2px;font-size:14px;}
+.hk-dz-msg{font-size:12px;font-weight:700;color:var(--primary);min-height:16px;margin:4px 0;}
+.hk-dz-range{font-size:12px;color:var(--gray-500);margin:-2px 0 8px;}
+.hk-dz-h{font-size:13px;font-weight:800;color:var(--primary);margin:14px 0 6px;}
+.hk-dz-tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.hk-dz-tbl th{background:var(--primary);color:#fff;padding:7px 8px;text-align:left;font-weight:700;}
+.hk-dz-tbl th:nth-child(2),.hk-dz-tbl td:nth-child(2){text-align:center;width:64px;}
+.hk-dz-tbl th:last-child,.hk-dz-tbl td:last-child{text-align:right;white-space:nowrap;}
+.hk-dz-tbl td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top;}
+.hk-dz-tbl td small{display:block;font-size:10.5px;color:var(--gray-500);margin-top:2px;}
+.hk-dz-tbl tr:nth-child(even) td{background:var(--gray-50,#f7f9fc);}
+.hk-dz-tbl tr.tot td{background:#fff7e6;font-weight:800;color:#5c3d0e;}
+.hk-dz-none{color:var(--gray-500);text-align:center!important;}
+.hk-dz-day{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden;}
+.hk-dz-dayh{display:flex;justify-content:space-between;padding:8px 10px;background:var(--gray-50,#f4f6fa);font-size:12.5px;}
+.hk-dz-line{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px;}
+.hk-dz-line small{display:block;font-size:10.5px;color:var(--gray-500);}
+.hk-dz-line b.liya{color:#1d4ed8;}.hk-dz-line b.kharcha{color:#b91c1c;}
+body.dark-mode .hk-dz-tbl tr.tot td{background:#3a2a10;color:#f3d29a;}
+body.dark-mode .hk-dz-new{background:#3a2a10;color:#f3d29a;}

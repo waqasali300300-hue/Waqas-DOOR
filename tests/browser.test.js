@@ -1715,6 +1715,62 @@ test('voice finishes the job: auto save after countdown, checks it, stop, undo, 
   assert.ok(r.logScreen>=7,String(r.logScreen));assert.strictEqual(r.menu,true);
 });
 
+test('roznamcha: speak who took money and what was spent, check screen, auto save, fix by voice, weekly table',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    hkVoiceCountdown(200);hkDiaryCountdown(300);hkVoiceSpeak(false);
+    karigars=[{id:7,name:'Awais'}];parties=[{id:1,name:'Aziz'}];labours=[];expenses=[];bankTransactions=[];orders=[];saveAll();
+    let out={};
+    // 1. One sentence, five lines; fix one amount and drop one before it saves.
+    applyVoiceText('Awais ne 5000 liye, aaj Awais ne 2000 liye, Afzal ne 1000 liya aur mera kharcha aaj 800 chai pe hua, 3000 diesel pe');await wait(50);
+    out.draft=document.querySelectorAll('#hkDiaryOkB .hk-dz-row').length;
+    applyVoiceText('2000 nahi 2500');await wait(30);
+    applyVoiceText('aakhri wala hata do');await wait(30);
+    out.afterFix=[...document.querySelectorAll('#hkDiaryOkB .hk-dz-row input')].map(i=>Number(i.value));
+    hkDiarySave();await wait(100);
+    let aw=karigars.find(k=>k.name==='Awais'),af=karigars.find(k=>k.name==='Afzal');
+    out.saved={awais:(aw.advances||[]).map(a=>a.amount),afzal:af&&af.advances.map(a=>a.amount),exp:expenses.map(e=>[e.description,e.amount]),
+      cash:bankTransactions.filter(t=>t.type==='withdrawal').reduce((s,t)=>s+t.amount,0)};
+    out.banner=document.getElementById('hkVRes')?.innerText.replace(/\s+/g,' ');
+    // 2. Saves by itself after the countdown.
+    applyVoiceText('kal Afzal ne 1500 liye, 200 chai pe');await wait(700);
+    out.auto=[af.advances.length,expenses.length,af.advances[1]&&af.advances[1].date];
+    // 3. Wrong after saving: "1500 nahi 1200" — undo and do again.
+    applyVoiceText('1500 nahi 1200');await wait(900);
+    out.redo=karigars.find(k=>k.name==='Afzal').advances.map(a=>a.amount);
+    // 4. Urdu.
+    applyVoiceText('اویس نے پانچ ہزار لیے، افضل نے ایک ہزار لیا');await wait(700);
+    out.urdu=[karigars.find(k=>k.name==='Awais').advances.length,karigars.find(k=>k.name==='Afzal').advances.length,karigars.length];
+    // 5. The table.
+    openRoznamcha('week');await wait(50);
+    out.tiles=[...document.querySelectorAll('#hkRozB .hk-k3-tile b')].map(b=>b.textContent);
+    out.people=[...document.querySelectorAll('#hkRozB .hk-dz-tbl')[0].querySelectorAll('tr')].slice(1).map(tr=>tr.cells[0].querySelector('b')?.textContent+'|'+tr.cells[2].textContent);
+    openRoznamcha('today');await wait(30);out.today=document.querySelector('#hkRozB .hk-k3-tile.aaye b').textContent;
+    closeModal('hkRozModal');
+    // 6. Order form fixes and "3980".
+    applyVoiceText('Aziz ka order 3980 ke 5 darwaze');await wait(300);
+    applyVoiceText('39 80 nahi 39 78');await wait(80);
+    applyVoiceText('5 nahi 6');await wait(80);
+    out.order=currentOrderDoors.map(d=>[String(d.size).trim(),Number(d.qty)]);
+    closeModal('orderModal');
+    out.menu=!!document.getElementById('hkRozBtn');
+    return out;
+  });
+  assert.strictEqual(r.draft,5);
+  assert.deepStrictEqual(r.afterFix,[5000,2500,1000,800]);
+  assert.deepStrictEqual(r.saved.awais,[5000,2500]);assert.deepStrictEqual(r.saved.afzal,[1000]);
+  assert.deepStrictEqual(r.saved.exp,[['Chai',800]]);assert.strictEqual(r.saved.cash,9300);
+  assert.ok(/Roznamcha: 4 line likh di — logon ne liye Rs.8,500 — kharcha Rs.800 \(naye karigar: Afzal\)/.test(r.banner),r.banner);
+  let y=new Date();y.setDate(y.getDate()-1);y=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');
+  assert.deepStrictEqual(r.auto,[2,2,y]);
+  assert.deepStrictEqual(r.redo,[1000,1200]);
+  assert.deepStrictEqual(r.urdu,[3,3,2]);
+  assert.strictEqual(r.tiles.length,3);
+  assert.ok(r.people.some(p=>/^Awais\|Rs.12,500$/.test(p))&&r.people.some(p=>/^Afzal\|Rs.3,200$/.test(p)),JSON.stringify(r.people));
+  assert.deepStrictEqual(r.order,[['39x78',6]]);
+  assert.strictEqual(r.menu,true);
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
