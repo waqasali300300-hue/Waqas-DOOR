@@ -152,7 +152,9 @@
           <label class="hk-cmd-lag"><input type="checkbox" id="hkCmdLag" onchange="hkCmdLagatar(this.checked)"> 🔁 Lagatar sunein — har hukm ke baad phir sune ("bas" bolne tak)</label>
           <div class="hk-cmd-list" id="hkCmdList"></div>
         </div>
-        <div class="hk-cmd-pill"><span class="hk-cmd-dot"></span><span id="hkCmdPillT">Sun raha hoon…</span><button onclick="hkCmdOpenFull()">⌨️</button><button onclick="hkCmdStop()">Bas</button></div>`;
+        <div class="hk-cmd-pill"><span class="hk-cmd-wave"><i></i><i></i><i></i><i></i></span>
+          <div class="hk-cmd-live"><b id="hkCmdPillT">Boliye…</b><small id="hkCmdPillW">"bas" bolein ya ✋ dabayein to ruk jayega</small></div>
+          <button onclick="hkCmdOpenFull()" title="Likh kar">⌨️</button><button class="stop" onclick="hkCmdStop()">✋ Bas</button></div>`;
       document.body.appendChild(b);
       let inp=b.querySelector('#hkCmdIn');
       inp.addEventListener('input',()=>{preview();});
@@ -194,7 +196,7 @@
   window.hkCmdOpenFull=function(){stopListening();openCommand();};
   function hide(){let b=document.getElementById('hkCmd');if(b)b.className='hk-cmd';}
   window.closeCommand=function(){stopListening();hide();};
-  function pill(msg){let b=box();b.className='hk-cmd pill';document.getElementById('hkCmdPillT').textContent=msg;}
+  function pill(msg){let b=box();b.className='hk-cmd pill';document.getElementById('hkCmdPillT').textContent=msg;let w=document.getElementById('hkCmdPillW');if(w)w.textContent='"bas" bolein ya ✋ dabayein to ruk jayega';}
 
   // ── Listening ──
   let lagatar=false,listening='off',rec=null;
@@ -204,7 +206,8 @@
   window.hkCmdStop=function(){stopListening();hide();showToast('🎤 Band');};
   function write(t,final){
     let i=document.getElementById('hkCmdIn');if(i){i.value=t;preview();}
-    let pt=document.getElementById('hkCmdPillT');if(pt)pt.textContent='“'+t+'”'+(final?' → '+describe(t):'');
+    let pt=document.getElementById('hkCmdPillT');if(pt)pt.textContent=t;
+    let pw=document.getElementById('hkCmdPillW');if(pw)pw.textContent=final?'→ '+describe(t):'…sun raha hoon';
   }
   window.hkCmdListen=async function(){
     let nsr=window.hkNative&&window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SpeechRecognition;
@@ -223,7 +226,11 @@
         if(r.isFinal&&t.trim()){done=true;let alts=[...r].slice(1).map(a=>a.transcript);setTimeout(()=>run(t,alts),120);}
       }
     };
-    rec.onerror=e=>{if(e.error==='not-allowed'){stopListening();showToast('⚠️ Mic ki ijazat dein (browser settings)');}};
+    rec.onerror=e=>{
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopListening();hide();showToast('⚠️ Mic ki ijazat dein (browser ki settings mein)');}
+      else if(e.error==='network'){stopListening();hide();showToast('⚠️ Awaaz ke liye internet chahiye — ya likh kar hukm dein');}
+      else if(e.error==='audio-capture'){stopListening();hide();showToast('⚠️ Mic nahi mila');}
+    };
     rec.onend=()=>{
       rec=null;
       if(listening==='on'&&lagatar){setTimeout(()=>{if(listening==='on'&&lagatar)hkCmdListen();},150);return;}
@@ -231,20 +238,52 @@
     };
     try{rec.start();}catch(e){}
   };
+  let nativePopup=false,nativeFails=0,silent=0;
+  try{nativePopup=localStorage.getItem('hk_voice_popup')==='1';}catch(e){}
   async function nativeOnce(sr){
     try{
       if(!(await sr.available()).available){stopListening();showToast('⚠️ Is phone par awaaz nahi mili — likh kar hukm dein');return;}
       let p=await sr.requestPermissions();
-      if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){stopListening();showToast('⚠️ Mic ki ijazat dein (phone settings → Apps → HK Doors)');return;}
+      if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){stopListening();showToast('⚠️ Mic ki ijazat dein (phone settings → Apps → HK Doors → Permissions)');return;}
+      if(nativePopup||typeof sr.addListener!=='function')return nativeWithPopup(sr);
+      // Live: words appear while you speak; the phone ends the sentence when you pause.
+      try{await sr.removeAllListeners();}catch(e){}
+      let last='',alts=[],finished=false,guard=null;
+      const finish=async()=>{
+        if(finished)return;finished=true;clearTimeout(guard);
+        try{await sr.removeAllListeners();}catch(e){}
+        if(listening!=='on')return;
+        if(last.trim()){
+          silent=0;nativeFails=0;write(last,true);
+          let res=await run(last,alts);
+          if(res!=='stop'&&lagatar&&listening==='on'){setTimeout(()=>{if(listening==='on')hkCmdListen();},150);return;}
+        }else if(lagatar&&listening==='on'&&++silent<8){setTimeout(()=>{if(listening==='on')hkCmdListen();},150);return;}
+        stopListening();if(!last.trim())hide();
+      };
+      const arm=ms=>{clearTimeout(guard);guard=setTimeout(async()=>{try{await sr.stop();}catch(e){}finish();},ms);};
+      await sr.addListener('partialResults',d=>{let m=(d&&d.matches)||[];if(m[0]&&m[0].trim()){last=m[0];alts=m.slice(1);write(last,false);arm(2600);}});
+      await sr.addListener('listeningState',d=>{if(d&&d.status==='stopped')setTimeout(finish,120);});
+      arm(9000);
+      let r=await sr.start({language:'ur-PK',maxResults:5,partialResults:true,popup:false});
+      if(r&&r.matches&&r.matches.length){last=r.matches[0];alts=r.matches.slice(1);finish();}
+    }catch(e){
+      // Two failures in a row: this phone needs the Google popup instead.
+      if(++nativeFails>=2){nativePopup=true;try{localStorage.setItem('hk_voice_popup','1');}catch(x){}}
+      stopListening();showToast('⚠️ Awaaz nahi suni — mic dobara dabayein');
+    }
+  }
+  async function nativeWithPopup(sr){
+    try{
       let r=await sr.start({language:'ur-PK',maxResults:5,prompt:'Boliye… (ruknay ke liye "bas")',partialResults:false,popup:true});
       let mm=(r&&r.matches)||[];
-      if(!mm.length){stopListening();return;}
+      if(!mm.length){stopListening();hide();return;}
       write(mm[0],true);
       let res=await run(mm[0],mm.slice(1));
       if(res!=='stop'&&lagatar&&listening==='on')setTimeout(()=>{if(listening==='on')hkCmdListen();},300);
       else stopListening();
-    }catch(e){stopListening();}
+    }catch(e){stopListening();hide();}
   }
+  window.hkVoiceUsePopup=v=>{nativePopup=!!v;try{localStorage.setItem('hk_voice_popup',v?'1':'0');}catch(e){}};
 
   // ── Ways in ──
   document.addEventListener('hk:ready',()=>{

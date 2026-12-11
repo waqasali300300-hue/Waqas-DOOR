@@ -1609,7 +1609,7 @@ test('voice fills the right place: plain door talk, number words, order/payment/
     orders=[{id:1,orderNo:'ORD-1',partyId:1,date:'2026-01-01',orderTotal:0,doors:[{size:'39x78',qty:2},{size:'39x78',qty:1},{size:'45x80',qty:1}],payments:[]}];
     priceList=[];saveAll();
     const S=t=>hkSingleDoors(t).map(l=>[l.w,l.h,l.qty,l.jori]);
-    let out={fab:!!document.getElementById('hkFab'),
+    let out={fab:!!document.getElementById('hkNavMic')&&!document.getElementById('hkFab'),
       n:[hkVoiceNums('paanch darwaze untalees ke',true),hkVoiceNums('پانچ ہزار',false),hkVoiceNums('rafiq ko do',false)],
       s:[S('39 ke 5 darwaze'),S('paanch darwaze 39 ke'),S('36 ki jori 2'),S('42 ka ek darwaza'),S('advance 10 hazar')],
       amt:hkAmountOf(hkVoiceNums('dhai lakh',false))};
@@ -1769,6 +1769,48 @@ test('roznamcha: speak who took money and what was spent, check screen, auto sav
   assert.ok(r.people.some(p=>/^Awais\|Rs.12,500$/.test(p))&&r.people.some(p=>/^Afzal\|Rs.3,200$/.test(p)),JSON.stringify(r.people));
   assert.deepStrictEqual(r.order,[['39x78',6]]);
   assert.strictEqual(r.menu,true);
+});
+
+test('phone voice: words appear while speaking, next sentence follows without the popup, form header mic, bottom bar mic',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    hkVoiceCountdown(200);hkVoiceSpeak(false);
+    parties=[{id:1,name:'Aziz',phone:'0300',openingBalance:50000}];saveAll();
+    // A pretend phone speech engine: sends words bit by bit, then "stopped".
+    let L={},starts=0,popups=0,said=['payment Aziz','payment Aziz 20','payment Aziz 20 hazar'],seen=[];
+    window.hkNative=true;
+    window.Capacitor={isNativePlatform:()=>true,Plugins:{SpeechRecognition:{
+      available:async()=>({available:true}),requestPermissions:async()=>({speechRecognition:'granted'}),
+      addListener:async(n,cb)=>{L[n]=cb;return {remove(){}};},removeAllListeners:async()=>{L={};},stop:async()=>{},
+      start:async(o)=>{starts++;if(o.popup)popups++;
+        let phrase=starts===1?said:['bas'];
+        setTimeout(async()=>{for(const p of phrase){L.partialResults&&L.partialResults({matches:[p]});seen.push(document.getElementById('hkCmdPillT')?.textContent);await new Promise(r=>setTimeout(r,40));}
+          L.listeningState&&L.listeningState({status:'stopped'});},30);
+        return {};
+      }}}};
+    hkFabTap();await wait(80);
+    let out={pill:document.getElementById('hkCmd').className};
+    await wait(1500);
+    out.seen=seen;out.starts=starts;out.popups=popups;
+    out.bal=getPartyBalance(parties[0]);
+    out.listeningAfterBas=document.getElementById('hkCmd').className;
+    // Header mic on an open form; mic in the bottom bar.
+    document.querySelectorAll('.modal.open').forEach(m=>closeModal(m.id));
+    openExpenseModal();await wait(30);
+    out.headerMic=!!document.querySelector('#expenseModal .modal-head .hk-mh-mic');
+    closeModal('expenseModal');
+    let nm=document.getElementById('hkNavMic');
+    out.navMic=!!nm&&nm.parentElement.classList.contains('bottom-nav');
+    window.hkNative=false;delete window.Capacitor;
+    return out;
+  });
+  assert.strictEqual(r.pill,'hk-cmd pill');
+  assert.deepStrictEqual(r.seen.slice(0,3),['payment Aziz','payment Aziz 20','payment Aziz 20 hazar']);
+  assert.strictEqual(r.popups,0,'no Google popup');
+  assert.ok(r.starts>=2,'listened again for the next sentence');
+  assert.strictEqual(r.bal,30000);
+  assert.strictEqual(r.listeningAfterBas,'hk-cmd');
+  assert.strictEqual(r.headerMic,true);assert.strictEqual(r.navMic,true);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
