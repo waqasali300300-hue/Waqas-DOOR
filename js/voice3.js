@@ -214,8 +214,29 @@
 
   // ── Round 🎤 on every screen: keeps listening until "bas" ──
   document.addEventListener('hk:ready',()=>{
-    if(document.getElementById('hkFab'))return;
-    document.body.insertAdjacentHTML('beforeend','<button id="hkFab" class="hk-fab" title="Bol kar kaam karein" onclick="hkFabTap()">🎤</button>');
+    let nav=document.querySelector('.bottom-nav');
+    if(nav&&!document.getElementById('hkNavMic')){
+      let k=nav.querySelector('[data-tab="tabKhata"]');
+      let html='<button class="nav-btn hk-nav-mic" id="hkNavMic" onclick="hkFabTap()" aria-label="Bol kar kaam karein"><span class="hk-nav-mic-i">🎤</span>Bolein</button>';
+      if(k)k.insertAdjacentHTML('beforebegin',html);else nav.insertAdjacentHTML('beforeend',html);
+    }
+    // Every form gets a small mic in its header, so voice works with the form open.
+    let om2=window.openModal;
+    window.openModal=function(id){
+      let r=om2.apply(this,arguments);
+      try{
+        if(!['confirmModal','hkVLog'].includes(id)){
+          let head=document.querySelector('#'+id+' .modal-head');
+          if(head&&!head.querySelector('.hk-mh-mic')){
+            let x=head.querySelector('.modal-close');
+            let b=document.createElement('button');b.className='hk-mh-mic';b.type='button';b.title='Bol kar bharein';b.textContent='🎤';
+            b.onclick=e=>{e.stopPropagation();hkFabTap(true);};
+            if(x)x.before(b);else head.appendChild(b);
+          }
+        }
+      }catch(e){}
+      return r;
+    };
     // The order form's mic now uses the same non-stop listening.
     let om=window.openOrderModal;
     window.openOrderModal=function(){let r=om.apply(this,arguments);let b=document.getElementById('hkOrderMic');if(b){b.setAttribute('onclick','hkFabTap(true)');b.textContent='🎤 Bol kar likhwayein — "39 ke 5 darwaze", "advance 10 hazar", "delivery 15 tareekh" ("bas" par ruke)';}return r;};
