@@ -111,11 +111,12 @@
     if(open('orderModal')){
       let note=after(t,['note','نوٹ']);
       let tt=note?t.slice(0,t.indexOf(note)):t;
-      let adv=tt.match(/(?:advance|ایڈوانس|peshgi|پیشگی)\s*([^,،]*)/);
+      const upto=keys=>tt.match(new RegExp('(?:'+keys+')\\s*((?:(?!advance|ایڈوانس|peshgi|پیشگی|delivery|dilivery|ڈیلیوری|karigar|کاریگر|note|نوٹ|status|payment|پیمنٹ)[^,،])*)'));
+      let adv=upto('advance|ایڈوانس|peshgi|پیشگی');
       if(adv){let a=amount(adv[1]);if(a&&setv('orderAdvance',a))done.push('Advance '+fmtRs(a));tt=tt.replace(adv[0],' ');}
-      let dl=tt.match(/(?:delivery|dilivery|ڈیلیوری)\s*([^,،]*)/);
+      let dl=upto('delivery|dilivery|ڈیلیوری');
       if(dl){let d=dateFrom(dl[1]);if(d&&setv('orderDeliveryDate',d))done.push('Delivery '+d);tt=tt.replace(dl[0],' ');}
-      let kr=tt.match(/(?:karigar|کاریگر)\s*([^,،]*)/);
+      let kr=upto('karigar|کاریگر');
       if(kr&&window.hkFindByName){let k=hkFindByName(karigars,kr[1]);if(k&&setv('orderKarigarId',k.id))done.push('Karigar '+k.name);tt=tt.replace(kr[0],' ');}
       let st=[['delivered',['delivered','ڈلیور']],['ready',['ready','tayyar','تیار']],['polishing',['polish','پالش']],['assembly',['assembly']],['cutting',['cutting','کٹنگ']]].find(([,w])=>has(tt,w));
       if(st&&/status|اسٹیٹس/.test(tt)&&setv('orderStatus',st[0]))done.push('Status '+st[0]);
