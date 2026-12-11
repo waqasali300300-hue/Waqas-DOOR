@@ -122,8 +122,18 @@
   window.hkDiarySave=function(){
     if(!draft||!draft.length){closeModal('hkDiaryOk');return;}
     timer++;
-    let before=window.hkVoiceSnap?hkVoiceSnap():null,now=new Date().toISOString(),made=[],took=0,spent=0;
-    draft.filter(x=>num(x.amount)>0).forEach(x=>{
+    let before=window.hkVoiceSnap?hkVoiceSnap():null;
+    let {made,took,spent}=saveItems(draft);
+    let n=draft.length,heard=draftHeard;
+    draft=null;closeModal('hkDiaryOk');saveAll();renderAll();
+    let msg=`Roznamcha: ${n} line likh di${took?` — logon ne liye ${fmtRs(took)}`:''}${spent?` — kharcha ${fmtRs(spent)}`:''}${made.length?` (naye karigar: ${made.join(', ')})`:''}`;
+    if(window.hkVoiceReport)hkVoiceReport(heard,msg,true,before,'روزنامچے میں لکھ دیا');else showToast('✅ '+msg);
+    if(document.getElementById('hkRozModal')?.classList.contains('open'))openRoznamcha();
+  };
+  // Writes diary lines (a karigar took money → his advance; kharcha → expense).
+  function saveItems(items){
+    let now=new Date().toISOString(),made=[],took=0,spent=0;
+    items.filter(x=>num(x.amount)>0).forEach(x=>{
       if(x.kind==='liya'){
         let k=x.karigarId!=null?karigars.find(y=>y.id===x.karigarId):karigars.find(y=>low(y.name)===low(x.name));
         if(!k){k={id:newId(),name:x.name,phone:'',workType:'General',createdAt:now};karigars.push(k);made.push(k.name);}
@@ -136,12 +146,9 @@
         spent+=num(x.amount);
       }
     });
-    let n=draft.length,heard=draftHeard;
-    draft=null;closeModal('hkDiaryOk');saveAll();renderAll();
-    let msg=`Roznamcha: ${n} line likh di${took?` — logon ne liye ${fmtRs(took)}`:''}${spent?` — kharcha ${fmtRs(spent)}`:''}${made.length?` (naye karigar: ${made.join(', ')})`:''}`;
-    if(window.hkVoiceReport)hkVoiceReport(heard,msg,true,before,'روزنامچے میں لکھ دیا');else showToast('✅ '+msg);
-    if(document.getElementById('hkRozModal')?.classList.contains('open'))openRoznamcha();
-  };
+    return {made,took,spent};
+  }
+  window.hkDiarySaveItems=saveItems;
 
   // ── Fixing by voice ──
   function fixWords(t){
@@ -265,7 +272,7 @@
         <div class="hk-k3-tile aaye"><small>💸 Kul gaya</small><b>${fmtRs(T(list))}</b></div>
       </div>
       <div class="hk-k2-btns" style="margin:0 0 10px;">
-        <button class="btn btn-primary btn-sm" onclick="closeModal('hkRozModal');hkFabTap&&hkFabTap(true)">🎤 Bol kar likhein</button>
+        <button class="btn btn-primary btn-sm" onclick="closeModal('hkRozModal');window.hkSessionStart?hkSessionStart():hkFabTap(true)">🎤 Bol kar likhein</button>
         <button class="btn btn-outline btn-sm" onclick="closeModal('hkRozModal');openCommand&&openCommand();setTimeout(()=>{let i=document.getElementById('hkCmdIn');if(i){i.placeholder='Awais ne 5000 liye, chai 500 kharcha';}},60)">⌨️ Likh kar</button>
         <button class="btn btn-gold btn-sm" onclick="hkRozShare()">💬 WhatsApp</button>
         <button class="btn btn-outline btn-sm" onclick="hkRozPdf()">📄 PDF</button>
