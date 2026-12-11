@@ -29,15 +29,17 @@
 
   let S={active:false,phase:'off',items:[],live:'',fresh:null,results:null};
   let nid=1;
-  function add(it,heard){it.id=nid++;it.heard=heard;S.items.push(it);S.fresh=it.id;return it;}
+  function add(it,heard){it.id=nid++;it.heard=window._hkHeard&&window._hkHeard!==heard?window._hkHeard:heard;S.items.push(it);S.fresh=it.id;return it;}
   function lastOf(t){for(let i=S.items.length-1;i>=0;i--)if(!t||S.items[i].t===t)return S.items[i];return null;}
 
   // ── One sentence → boxes ──
   function sizeLines(text){return window.hkDoorsFrom?hkDoorsFrom(text):[];}
   function orderExtras(it,t){
-    let a=t.match(/(?:advance|ایڈوانس|peshgi|پیشگی)\s*([^,،]*)/);if(a){let v=amt(a[1]);if(v)it.advance=v;}
-    let d=t.match(/(?:delivery|dilivery|ڈیلیوری)\s*([^,،]*)/);if(d&&window.hkVoiceDate){let v=hkVoiceDate(d[1]);if(v)it.delivery=v;}
-    let k=t.match(/(?:karigar|کاریگر)\s*([^,،]*)/);if(k){let kk=find(karigars,k[1]);if(kk)it.karigar=kk.id;}
+    // Each part runs only up to the next keyword (the keyboard adds no commas).
+    const part=(keys)=>{let m=t.match(new RegExp('(?:'+keys+')\\s*((?:(?!advance|ایڈوانس|peshgi|پیشگی|delivery|dilivery|ڈیلیوری|karigar|کاریگر|note|نوٹ|status|payment|پیمنٹ)[^,،])*)'));return m;};
+    let a=part('advance|ایڈوانس|peshgi|پیشگی');if(a){let v=amt(a[1]);if(v)it.advance=v;}
+    let d=part('delivery|dilivery|ڈیلیوری');if(d&&window.hkVoiceDate){let v=hkVoiceDate(d[1]);if(v)it.delivery=v;}
+    let k=part('karigar|کاریگر');if(k){let kk=find(karigars,k[1]);if(kk)it.karigar=kk.id;}
     let n=t.match(/(?:note|نوٹ)\s*(.*)$/);if(n)it.note=((it.note||'')+' '+n[1]).trim();
     return !!(a||d||k||n);
   }
@@ -76,10 +78,10 @@
       let it=lo&&(!party||lo.party===party.id)&&!has(t,['naya order','نیا آرڈر'])?lo:add({t:'order',party:party?party.id:null,doors:[]},raw);
       if(party&&!it.party)it.party=party.id;
       lines.forEach(l=>it.doors.push({w:l.w,h:l.h,qty:l.qty,design:l.design||'',jori:!!l.jori,guessH:!!l.guessH}));
-      orderExtras(it,t);it.heard=(it.heard===raw?raw:it.heard+' · '+raw);S.fresh=it.id;return;
+      let h=window._hkHeard||raw;orderExtras(it,t);if(it.heard!==h)it.heard+=' · '+h;S.fresh=it.id;return;
     }
     // Advance / delivery / karigar / note for the order being spoken.
-    if(lo&&lastOf()===lo&&orderExtras(lo,t)){lo.heard+=' · '+raw;S.fresh=lo.id;return;}
+    if(lo&&lastOf()===lo&&orderExtras(lo,t)){lo.heard+=' · '+(window._hkHeard||raw);S.fresh=lo.id;return;}
     // Bank or cash said on its own: the last money line.
     let acc=accountIn(t),lm=lastOf();
     if(acc&&lm&&'amount' in lm&&!amt(t)){lm.account=acc;S.fresh=lm.id;return;}
@@ -160,33 +162,89 @@
     if(['in','give'].includes(it.t)&&!it.party)return 'Gahak chunein';
     return num(it.amount)>0?'':'Raqam likhein';
   }
-  function render(){
+  // The page is built once; only its parts change, so the writing box keeps
+  // its text, the cursor and the open keyboard while boxes fill in below.
+  function shell(){
     let m=document.getElementById('hkSess');
-    if(!m){
-      m=document.createElement('div');m.id='hkSess';m.className='hk-ss';
-      document.body.appendChild(m);
-    }
+    if(m)return m;
+    m=document.createElement('div');m.id='hkSess';m.className='hk-ss';
+    m.innerHTML=`<div class="hk-ss-top">
+        <div class="hk-ss-head"><b id="hkSsTitle"></b><button class="modal-close" onclick="hkSessClose()">✕</button></div>
+        <div class="hk-ss-write" id="hkSsWrite">
+          <textarea id="hkSsKb" class="form-input" rows="3" placeholder="Yahan tap karein, phir keyboard ka 🎤 dabayein aur bolte jayein — jaise WhatsApp par bolte hain"></textarea>
+          <div class="hk-ss-hint" id="hkSsHint">⌨️ Keyboard ka <b>🎤</b> dabayein · rukte hi har baat apni jagah lag jayegi · "bas" = check page</div>
+          <div class="hk-ss-tools">
+            <span class="hk-ss-flash" id="hkSsFlash"></span>
+            <button id="hkSsMicBtn" onclick="hkSessMicToggle()">🎤 App ka mic</button>
+          </div>
+          <div class="hk-ss-live" id="hkSsLiveBox" hidden><span class="hk-cmd-wave"><i></i><i></i><i></i><i></i></span><div><b id="hkSsLive"></b><small>App ka mic sun raha hai</small></div></div>
+          <div class="hk-ss-lang" id="hkSsLang" hidden></div>
+        </div>
+      </div>
+      <div class="hk-ss-body" id="hkSsBody"></div>
+      <div class="hk-ss-foot" id="hkSsFoot"></div>`;
+    document.body.appendChild(m);
+    let ta=m.querySelector('#hkSsKb');
+    ta.addEventListener('input',()=>{clearTimeout(kbTimer);kbTimer=setTimeout(readKb,1300);});
+    ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ta.value=ta.value.replace(/\s*$/,'')+'\n';readKb();}});
+    return m;
+  }
+  function render(){
+    let m=shell();
     m.classList.toggle('done',S.phase==='done');
     let listening=window.hkCmdIsListening&&hkCmdIsListening();
     let ready=S.items.filter(it=>!needs(it)).length,todo=S.items.length-ready;
-    let title=S.phase==='done'?'✅ Ho gaya — yeh likha gaya':S.phase==='review'?'📝 Check karein — sab theek hai?':'🎤 Boliye — har cheez apni jagah';
+    document.getElementById('hkSsTitle').textContent=S.phase==='done'?'✅ Ho gaya — yeh likha gaya':S.phase==='review'?'📝 Check karein — sab theek hai?':'🎤 Boliye — har cheez apni jagah';
+    document.getElementById('hkSsWrite').hidden=S.phase==='done';
+    document.getElementById('hkSsFlash').textContent=S.flash||'';
+    let mb=document.getElementById('hkSsMicBtn');mb.textContent=listening?'⏸ Mic band':'🎤 App ka mic';mb.classList.toggle('on',!!listening);
+    let lb=document.getElementById('hkSsLiveBox');lb.hidden=!listening;
+    if(listening)document.getElementById('hkSsLive').textContent=S.live||'Boliye…';
+    let lg=document.getElementById('hkSsLang');lg.hidden=!listening;
+    lg.innerHTML='🗣 Mic ki zubaan: '+(window.hkSpeechLangs||[]).map(([k,l])=>`<button class="${(window.hkSpeechLang&&hkSpeechLang())===k?'on':''}" onclick="hkSessLang('${k}')">${l}</button>`).join('');
     let secs=SECTIONS.map(([t,l])=>{let its=S.items.filter(x=>x.t===t);return its.length?`<div class="hk-ss-sec"><div class="hk-ss-h">${l} <span>${its.length}</span></div>${its.map(body).join('')}</div>`:'';}).join('');
-    m.innerHTML=`<div class="hk-ss-top">
-        <div class="hk-ss-head"><b>${title}</b><button class="modal-close" onclick="hkSessClose()">✕</button></div>
-        ${S.phase==='done'?'':`<div class="hk-ss-live ${listening?'on':''}">
-          <span class="hk-cmd-wave"><i></i><i></i><i></i><i></i></span>
-          <div><b id="hkSsLive">${esc(S.live||(listening?'Boliye…':'Ruka hua — 🎤 dabayein ya likhein'))}</b><small id="hkSsFlash">${esc(S.flash||'"bas" bolein to check ka page')}</small></div>
-          <button onclick="${listening?'hkSessPause()':'hkSessListen()'}">${listening?'⏸ Ruko':'🎤 Bolo'}</button></div>
-        <div class="hk-ss-type"><input class="form-input" id="hkSsIn" placeholder="Ya likhiye… (Enter)" onkeydown="if(event.key==='Enter'){hkSessType(this.value);this.value='';}"></div>`}
-      </div>
-      <div class="hk-ss-body">${secs||`<div class="hk-ss-empty"><div>🎤</div><p>Bolte jaiye, har cheez yahan apni jagah lagti jayegi:</p>
-        ${['Aziz ka order 39 ke 5 darwaze aur 33 ke 10','advance 10 hazar, delivery 15 tareekh','payment Bilal 20 hazar HBL','Awais ne 5000 liye','800 chai pe kharcha, 3000 diesel pe','Imran ko 2 lakh diye','nayi party Saleem 03001234567','5000 nahi 4000 · aakhri hata do'].map(e=>`<span>“${e}”</span>`).join('')}</div>`}</div>
-      <div class="hk-ss-foot">${S.phase==='done'
+    document.getElementById('hkSsBody').innerHTML=secs||`<div class="hk-ss-empty"><div>🎤</div><p>Bolte jaiye, har cheez yahan apni jagah lagti jayegi:</p>
+        ${['Aziz ka order 39 ke 5 darwaze aur 33 ke 10','advance 10 hazar, delivery 15 tareekh','payment Bilal 20 hazar HBL','Awais ne 5000 liye','800 chai pe kharcha, 3000 diesel pe','Imran ko 2 lakh diye','nayi party Saleem 03001234567','5000 nahi 4000 · aakhri hata do'].map(e=>`<span>“${e}”</span>`).join('')}</div>`;
+    document.getElementById('hkSsFoot').innerHTML=S.phase==='done'
         ?`<button class="btn btn-outline" onclick="hkVoiceUndo&&hkVoiceUndo();hkSessClose()">↩️ Sab wapas</button><button class="btn btn-primary" onclick="hkSessClose()">👍 Theek hai</button>`
         :`<button class="btn btn-outline" onclick="hkSessClear()">🗑 Sab chhor dein</button>
-          <button class="btn btn-success" ${ready?'':'disabled'} onclick="hkSessSave()">💾 Sab save karein (${ready})${todo?` <small>· ${todo} adhoore</small>`:''}</button>`}</div>`;
-    let f=m.querySelector('.hk-ss-card.fresh');if(f&&S.phase==='live')f.scrollIntoView({block:'nearest',behavior:'smooth'});
+          <button class="btn btn-success" ${ready?'':'disabled'} onclick="hkSessSave()">💾 Sab save karein (${ready})${todo?` <small>· ${todo} adhoore</small>`:''}</button>`;
+    let f=m.querySelector('.hk-ss-card.fresh');if(f&&S.phase!=='done')f.scrollIntoView({block:'nearest',behavior:'smooth'});
   }
+
+  // ── Keyboard voice typing (the phone's own mic on the keyboard) ──
+  // Whenever the text stops growing for a moment, the new part is read and put
+  // in its place. If something earlier is changed, the whole text is read again.
+  let kbTimer=0,kbDone='';
+  function readKb(){
+    clearTimeout(kbTimer);
+    let ta=document.getElementById('hkSsKb');if(!ta||!S.active)return;
+    let v=ta.value;
+    if(!v.startsWith(kbDone)){S.items=S.items.filter(x=>!x.kb);kbDone='';}
+    let fresh=v.slice(kbDone.length);
+    kbDone=v;
+    let parts=fresh.split(/\n|।|\?|!/).map(x=>x.trim()).filter(Boolean);
+    if(!parts.length)return;
+    if(S.phase!=='live')S.phase='live';
+    for(const part of parts){
+      let n=window.hkNormSpeech?hkNormSpeech(part):part;
+      if(STOP.test(low(n).trim())){S.phase='review';S.flash='';break;}
+      let before=new Set(S.items.map(x=>x.id));
+      window._hkHeard=part;take(n);window._hkHeard=null;
+      S.items.forEach(x=>{if(!before.has(x.id))x.kb=true;});
+    }
+    // Each sentence on its own line: easy to read, and a re-read keeps them apart.
+    if(!/\n\s*$/.test(ta.value)){
+      let atEnd=ta.selectionStart>=ta.value.length-1;
+      ta.value=ta.value.replace(/\s+$/,'')+'\n';kbDone=ta.value;
+      if(atEnd&&document.activeElement===ta)ta.setSelectionRange(ta.value.length,ta.value.length);
+    }
+    render();
+  }
+  window.hkSessReadKb=readKb;
+  window.hkSessMicToggle=function(){
+    if(window.hkCmdIsListening&&hkCmdIsListening())hkSessPause();else hkSessListen();
+  };
   function flash(msg){S.flash=msg;}
 
   // ── Controls ──
@@ -194,16 +252,24 @@
     S={active:true,phase:'live',items:[],live:'',fresh:null,results:null,flash:''};
     try{document.querySelectorAll('.modal.open').forEach(m=>{if(m.id!=='confirmModal')closeModal(m.id);});closeDrawer&&closeDrawer();}catch(e){}
     document.body.classList.add('hk-ss-open');
-    render();hkSessListen();
+    document.getElementById('hkSess')?.remove();kbDone='';
+    render();
+    setTimeout(()=>{let ta=document.getElementById('hkSsKb');if(ta)ta.focus();},80);
   };
   window.hkSessListen=function(){
     if(!window.hkCmdListenQuiet){showToast('⚠️ Awaaz nahi chal saki — likh kar daalein');return;}
     S.phase='live';S.active=true;hkCmdListenQuiet();setTimeout(render,60);
   };
+  window.hkSessLang=function(k){
+    window.hkSpeechLang&&hkSpeechLang(k);
+    let was=window.hkCmdIsListening&&hkCmdIsListening();
+    if(was){window.hkCmdStopQuiet&&hkCmdStopQuiet();setTimeout(()=>hkSessListen(),250);}
+    S.flash='🗣 Ab '+((window.hkSpeechLangs||[]).find(x=>x[0]===k)||['',''])[1]+' mein sun raha hoon';render();
+  };
   window.hkSessPause=function(){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.live='';render();};
-  window.hkSessClose=function(){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.active=false;S.phase='off';document.getElementById('hkSess')?.remove();document.body.classList.remove('hk-ss-open');};
+  window.hkSessClose=function(){clearTimeout(kbTimer);window.hkCmdStopQuiet&&hkCmdStopQuiet();S.active=false;S.phase='off';kbDone='';document.getElementById('hkSess')?.remove();document.body.classList.remove('hk-ss-open');};
   window.hkSessClear=function(){if(!S.items.length)return hkSessClose();customConfirm('Sab likha hua chhor dein? Kuch save nahi hoga.',()=>hkSessClose(),{title:'🗑 Chhor dein',okText:'Haan, chhor do'});};
-  window.hkSessType=function(v){if(!String(v).trim())return;S.live=v;take(v);if(S.phase==='review'||S.phase==='done')S.phase='review';render();};
+  window.hkSessType=function(v){if(!String(v).trim())return;S.live=v;window._hkHeard=v;take(window.hkNormSpeech?hkNormSpeech(v):v);if(S.phase==='review'||S.phase==='done')S.phase='review';render();};
   window.hkSessDrop=function(id){S.items=S.items.filter(x=>x.id!==id);render();};
   window.hkSessRetry=function(id){let it=S.items.find(x=>x.id===id);if(!it)return;S.items=S.items.filter(x=>x.id!==id);take(it.text);render();};
   window.hkSessSet=function(id,f,v){
@@ -221,6 +287,8 @@
   };
   window.hkSessionTake=function(raw){
     if(!S.active||S.phase==='done')return false;
+    if(/[\u0900-\u097F]/.test(raw))window._hkHeard=raw;
+    if(window.hkNormSpeech)raw=hkNormSpeech(raw);
     let t=low(raw).trim();
     if(STOP.test(t)){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.phase='review';S.live='';S.flash='';render();return true;}
     S.live=raw;S.flash='';take(raw);render();return true;
