@@ -142,6 +142,7 @@
   // ════════ Android back button (APK) ════════
   function onBack(){
     if(document.querySelector('.hk-pin-lock')){cap().App.minimizeApp&&cap().App.minimizeApp();return;}
+    if(document.getElementById('hkSess')&&window.hkSessClose){hkSessClose();return;}
     let sheet=document.querySelector('.hk-src-sheet,div[style*="z-index:20000"]');
     if(sheet){sheet.remove();return;}
     let open=[...document.querySelectorAll('.modal.open')];

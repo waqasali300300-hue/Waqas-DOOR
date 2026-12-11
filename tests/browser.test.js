@@ -1590,7 +1590,7 @@ test('hukm box: type or speak, shows what it will do, then does it (save, wapas,
     let hist=JSON.parse(localStorage.getItem('hk_cmd_hist')||'[]');out.hist=hist[0];
     return out;
   });
-  assert.strictEqual(r.bar,true);assert.strictEqual(r.mic,'openCommand({voice:true})');
+  assert.strictEqual(r.bar,true);assert.strictEqual(r.mic,'hkSessionStart()');
   assert.deepStrictEqual(r.d,['📒 Aziz ka khata kholun','💵 Aziz ki payment Rs.20,000 likhun','🏭 ORD-21 (Aziz) → ready','👤 Nayi party: Saleem · 03001234567',
     '📞 Aziz ko call — 0300 1112223','↩️ Wapas jaun','📋 Naya order: 45x80×5','🔍 "kuch bhi" talash karun']);
   assert.ok(/Ye karunga: 📒 Aziz ka khata kholun/.test(r.will),r.will);
@@ -1811,6 +1811,69 @@ test('phone voice: words appear while speaking, next sentence follows without th
   assert.strictEqual(r.bal,30000);
   assert.strictEqual(r.listeningAfterBas,'hk-cmd');
   assert.strictEqual(r.headerMic,true);assert.strictEqual(r.navMic,true);
+});
+
+test('bolo page: keep talking, each thing lands in its box, check page, save all, results, undo all',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    hkVoiceSpeak(false);
+    parties=[{id:1,name:'Aziz',phone:'0300',openingBalance:0},{id:2,name:'Bilal',openingBalance:100000}];
+    suppliers=[{id:5,name:'Imran',openingBalance:2000000,payments:[]}];karigars=[{id:7,name:'Awais'},{id:8,name:'Rafiq'}];
+    labours=[{id:30,karigarId:8,totalCost:5000,paid:0,date:'2026-12-01'}];
+    orders=[];expenses=[];bankTransactions=[];priceList=[];saveAll();
+    hkSessionStart();await wait(50);
+    const say=t=>hkSessionTake(t);
+    // Spoken one after another, mixed up:
+    say('Aziz ka order 39 ke 5 darwaze aur 33 ke 10');
+    say('advance 10 hazar, delivery 15 din');
+    say('45 80 2 jori');
+    say('payment Bilal 20 hazar');
+    say('HBL');
+    say('Awais ne 5000 liye, 800 chai pe kharcha');
+    say('Imran ko 2 lakh diye');
+    say('Rafiq ko 3000 do');
+    say('nayi party Saleem 0300 4445556');
+    say('kuch ajeeb baat');
+    say('aakhri hata do');
+    say('5000 nahi 4000');
+    say('phir se ajeeb baat');
+    await wait(30);
+    let items=hkSessItems().map(x=>[x.t,x.t==='order'?x.doors.map(d=>d.w+'x'+d.h+'x'+d.qty+(d.jori?'J':'')).join(','):x.amount??x.name]);
+    let out={live:items,
+      sections:[...document.querySelectorAll('#hkSess .hk-ss-h')].map(h=>h.textContent.replace(/\s+/g,' ').trim()),
+      adv:hkSessItems()[0].advance,acc:hkSessItems().find(x=>x.t==='in').account};
+    // "bas" → check page; fix one thing by hand.
+    say('bas');await wait(30);
+    out.title=document.querySelector('#hkSess .hk-ss-head b').textContent;
+    let kh=hkSessItems().find(x=>x.t==='kharcha');hkSessSet(kh.id,'amount',900);
+    // Save everything.
+    await hkSessSave();await wait(100);
+    let o=orders[0];
+    out.saved={order:o&&[o.partyId,(o.doors||[]).length,o.advancePayment??document.querySelector('x'),(o.doors||[]).map(d=>String(d.size).trim()+'×'+d.qty)],
+      bilal:getPartyBalance(parties.find(p=>p.id===2)),imran:hkSupplierBalance(suppliers[0]),
+      awais:(karigars.find(k=>k.id===7).advances||[]).map(a=>a.amount),rafiq:labours[0].paid,
+      exp:expenses.map(e=>[e.description,e.amount]),newParty:parties.some(p=>p.name==='Saleem'&&p.phone==='03004445556')};
+    out.results=[...document.querySelectorAll('#hkSess .hk-ss-res')].map(x=>x.classList.contains('ok'));
+    out.done=document.querySelector('#hkSess .hk-ss-head b').textContent;
+    // Undo all, from the page's own button.
+    [...document.querySelectorAll('#hkSess .hk-ss-foot button')].find(b=>/Sab wapas/.test(b.textContent)).click();await wait(80);
+    out.undone=[orders.length,getPartyBalance(parties.find(p=>p.id===2)),expenses.length,parties.length];
+    out.closed=!document.getElementById('hkSess');
+    return out;
+  });
+  assert.deepStrictEqual(r.live,[['order','39x80x5,33x80x10,45x80x2J'],['in',20000],['liya',4000],['kharcha',800],['out',200000],['kpay',3000],['party','Saleem'],['unknown',undefined]]);
+  assert.strictEqual(r.adv,10000);assert.strictEqual(r.acc,'HBL');
+  assert.ok(r.sections.some(s=>/Orders 1/.test(s))&&r.sections.some(s=>/Kharcha 1/.test(s))&&r.sections.some(s=>/Samajh nahi aaya 1/.test(s)),JSON.stringify(r.sections));
+  assert.ok(/Check karein/.test(r.title));
+  assert.strictEqual(r.saved.order[0],1);assert.strictEqual(r.saved.order[1],3);
+  assert.deepStrictEqual(r.saved.order[3],['39x80×5','33x80×10','45x80 Jori×2']);
+  assert.strictEqual(r.saved.bilal,80000);assert.strictEqual(r.saved.imran,1800000);
+  assert.deepStrictEqual(r.saved.awais,[4000]);assert.strictEqual(r.saved.rafiq,3000);
+  assert.deepStrictEqual(r.saved.exp,[['Chai',900]]);assert.strictEqual(r.saved.newParty,true);
+  assert.ok(r.results.length===7&&r.results.every(Boolean),JSON.stringify(r.results));
+  assert.ok(/Ho gaya/.test(r.done));
+  assert.deepStrictEqual(r.undone,[0,100000,0,2]);
+  assert.strictEqual(r.closed,true);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{

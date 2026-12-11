@@ -115,6 +115,7 @@
   const STOP_RE=/^(bas|ruk jao|sunna band|listening band|ho gaya|ho gya|بس|رک جاؤ|ہو گیا)\b/;
   async function run(raw,alts){
     raw=String(raw||'').trim();if(!raw)return;
+    if(window.hkSessionTake&&hkSessionTake(raw,alts))return 'session';
     if(STOP_RE.test(low(raw))){
       stopListening();hide();
       if(document.getElementById('orderModal')?.classList.contains('open'))window.applyVoiceText(raw,alts);
@@ -204,7 +205,12 @@
   window.hkCmdLagatar=function(on){lagatar=!!on;try{localStorage.setItem('hk_cmd_lag',on?'1':'0');}catch(e){}};
   function stopListening(){listening='off';if(rec){try{rec.abort();}catch(e){}rec=null;}let m=document.getElementById('hkCmdMic');if(m)m.classList.remove('on');}
   window.hkCmdStop=function(){stopListening();hide();showToast('🎤 Band');};
+  // For the Bolo page: listen non-stop without showing the small bar.
+  window.hkCmdListenQuiet=function(){box();lagatar=true;hide();hkCmdListen();};
+  window.hkCmdStopQuiet=function(){stopListening();hide();};
+  window.hkCmdIsListening=()=>listening==='on';
   function write(t,final){
+    if(window.hkSessionLive)hkSessionLive(t,final);
     let i=document.getElementById('hkCmdIn');if(i){i.value=t;preview();}
     let pt=document.getElementById('hkCmdPillT');if(pt)pt.textContent=t;
     let pw=document.getElementById('hkCmdPillW');if(pw)pw.textContent=final?'→ '+describe(t):'…sun raha hoon';
