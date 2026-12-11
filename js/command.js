@@ -115,6 +115,8 @@
   const STOP_RE=/^(bas|ruk jao|sunna band|listening band|ho gaya|ho gya|بس|رک جاؤ|ہو گیا)\b/;
   async function run(raw,alts){
     raw=String(raw||'').trim();if(!raw)return;
+    window._hkHeard=raw;
+    if(window.hkNormSpeech){raw=hkNormSpeech(raw);alts=(alts||[]).map(hkNormSpeech);}
     if(window.hkSessionTake&&hkSessionTake(raw,alts))return 'session';
     if(STOP_RE.test(low(raw))){
       stopListening();hide();
@@ -223,7 +225,7 @@
     let m=document.getElementById('hkCmdMic');if(m)m.classList.add('on');
     let w=document.getElementById('hkCmdWill');if(w&&!document.getElementById('hkCmdIn').value)w.innerHTML='🎤 Boliye…';
     if(nsr)return nativeOnce(nsr);
-    rec=new SR();rec.lang='ur-PK';rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=!!lagatar;
+    rec=new SR();rec.lang=(window.hkSpeechLang?hkSpeechLang():'ur-PK');rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=!!lagatar;
     let done=false;
     rec.onresult=e=>{
       for(let k=e.resultIndex;k<e.results.length;k++){
@@ -270,7 +272,7 @@
       await sr.addListener('partialResults',d=>{let m=(d&&d.matches)||[];if(m[0]&&m[0].trim()){last=m[0];alts=m.slice(1);write(last,false);arm(2600);}});
       await sr.addListener('listeningState',d=>{if(d&&d.status==='stopped')setTimeout(finish,120);});
       arm(9000);
-      let r=await sr.start({language:'ur-PK',maxResults:5,partialResults:true,popup:false});
+      let r=await sr.start({language:(window.hkSpeechLang?hkSpeechLang():'ur-PK'),maxResults:5,partialResults:true,popup:false});
       if(r&&r.matches&&r.matches.length){last=r.matches[0];alts=r.matches.slice(1);finish();}
     }catch(e){
       // Two failures in a row: this phone needs the Google popup instead.
@@ -280,7 +282,7 @@
   }
   async function nativeWithPopup(sr){
     try{
-      let r=await sr.start({language:'ur-PK',maxResults:5,prompt:'Boliye… (ruknay ke liye "bas")',partialResults:false,popup:true});
+      let r=await sr.start({language:(window.hkSpeechLang?hkSpeechLang():'ur-PK'),maxResults:5,prompt:'Boliye… (ruknay ke liye "bas")',partialResults:false,popup:true});
       let mm=(r&&r.matches)||[];
       if(!mm.length){stopListening();hide();return;}
       write(mm[0],true);

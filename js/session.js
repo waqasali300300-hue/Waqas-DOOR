@@ -29,7 +29,7 @@
 
   let S={active:false,phase:'off',items:[],live:'',fresh:null,results:null};
   let nid=1;
-  function add(it,heard){it.id=nid++;it.heard=heard;S.items.push(it);S.fresh=it.id;return it;}
+  function add(it,heard){it.id=nid++;it.heard=window._hkHeard&&window._hkHeard!==heard?window._hkHeard:heard;S.items.push(it);S.fresh=it.id;return it;}
   function lastOf(t){for(let i=S.items.length-1;i>=0;i--)if(!t||S.items[i].t===t)return S.items[i];return null;}
 
   // ── One sentence → boxes ──
@@ -76,10 +76,10 @@
       let it=lo&&(!party||lo.party===party.id)&&!has(t,['naya order','نیا آرڈر'])?lo:add({t:'order',party:party?party.id:null,doors:[]},raw);
       if(party&&!it.party)it.party=party.id;
       lines.forEach(l=>it.doors.push({w:l.w,h:l.h,qty:l.qty,design:l.design||'',jori:!!l.jori,guessH:!!l.guessH}));
-      orderExtras(it,t);it.heard=(it.heard===raw?raw:it.heard+' · '+raw);S.fresh=it.id;return;
+      let h=window._hkHeard||raw;orderExtras(it,t);if(it.heard!==h)it.heard+=' · '+h;S.fresh=it.id;return;
     }
     // Advance / delivery / karigar / note for the order being spoken.
-    if(lo&&lastOf()===lo&&orderExtras(lo,t)){lo.heard+=' · '+raw;S.fresh=lo.id;return;}
+    if(lo&&lastOf()===lo&&orderExtras(lo,t)){lo.heard+=' · '+(window._hkHeard||raw);S.fresh=lo.id;return;}
     // Bank or cash said on its own: the last money line.
     let acc=accountIn(t),lm=lastOf();
     if(acc&&lm&&'amount' in lm&&!amt(t)){lm.account=acc;S.fresh=lm.id;return;}
@@ -177,6 +177,7 @@
           <span class="hk-cmd-wave"><i></i><i></i><i></i><i></i></span>
           <div><b id="hkSsLive">${esc(S.live||(listening?'Boliye…':'Ruka hua — 🎤 dabayein ya likhein'))}</b><small id="hkSsFlash">${esc(S.flash||'"bas" bolein to check ka page')}</small></div>
           <button onclick="${listening?'hkSessPause()':'hkSessListen()'}">${listening?'⏸ Ruko':'🎤 Bolo'}</button></div>
+        <div class="hk-ss-lang">🗣 Zubaan: ${(window.hkSpeechLangs||[]).map(([k,l])=>`<button class="${(window.hkSpeechLang&&hkSpeechLang())===k?'on':''}" onclick="hkSessLang('${k}')">${l}</button>`).join('')}</div>
         <div class="hk-ss-type"><input class="form-input" id="hkSsIn" placeholder="Ya likhiye… (Enter)" onkeydown="if(event.key==='Enter'){hkSessType(this.value);this.value='';}"></div>`}
       </div>
       <div class="hk-ss-body">${secs||`<div class="hk-ss-empty"><div>🎤</div><p>Bolte jaiye, har cheez yahan apni jagah lagti jayegi:</p>
@@ -200,10 +201,16 @@
     if(!window.hkCmdListenQuiet){showToast('⚠️ Awaaz nahi chal saki — likh kar daalein');return;}
     S.phase='live';S.active=true;hkCmdListenQuiet();setTimeout(render,60);
   };
+  window.hkSessLang=function(k){
+    window.hkSpeechLang&&hkSpeechLang(k);
+    let was=window.hkCmdIsListening&&hkCmdIsListening();
+    if(was){window.hkCmdStopQuiet&&hkCmdStopQuiet();setTimeout(()=>hkSessListen(),250);}
+    S.flash='🗣 Ab '+((window.hkSpeechLangs||[]).find(x=>x[0]===k)||['',''])[1]+' mein sun raha hoon';render();
+  };
   window.hkSessPause=function(){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.live='';render();};
   window.hkSessClose=function(){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.active=false;S.phase='off';document.getElementById('hkSess')?.remove();document.body.classList.remove('hk-ss-open');};
   window.hkSessClear=function(){if(!S.items.length)return hkSessClose();customConfirm('Sab likha hua chhor dein? Kuch save nahi hoga.',()=>hkSessClose(),{title:'🗑 Chhor dein',okText:'Haan, chhor do'});};
-  window.hkSessType=function(v){if(!String(v).trim())return;S.live=v;take(v);if(S.phase==='review'||S.phase==='done')S.phase='review';render();};
+  window.hkSessType=function(v){if(!String(v).trim())return;S.live=v;window._hkHeard=v;take(window.hkNormSpeech?hkNormSpeech(v):v);if(S.phase==='review'||S.phase==='done')S.phase='review';render();};
   window.hkSessDrop=function(id){S.items=S.items.filter(x=>x.id!==id);render();};
   window.hkSessRetry=function(id){let it=S.items.find(x=>x.id===id);if(!it)return;S.items=S.items.filter(x=>x.id!==id);take(it.text);render();};
   window.hkSessSet=function(id,f,v){
@@ -221,6 +228,8 @@
   };
   window.hkSessionTake=function(raw){
     if(!S.active||S.phase==='done')return false;
+    if(/[\u0900-\u097F]/.test(raw))window._hkHeard=raw;
+    if(window.hkNormSpeech)raw=hkNormSpeech(raw);
     let t=low(raw).trim();
     if(STOP.test(t)){window.hkCmdStopQuiet&&hkCmdStopQuiet();S.phase='review';S.live='';S.flash='';render();return true;}
     S.live=raw;S.flash='';take(raw);render();return true;

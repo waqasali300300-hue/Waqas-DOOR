@@ -687,7 +687,7 @@ test('APK: files are saved and shared, outside links open in their app; web show
   assert.strictEqual(r.fingerOn,'native');
   assert.strictEqual(r.unlocked,true);
   assert.strictEqual(r.bio,2);
-  assert.strictEqual(r.lang,'ur-PK');
+  assert.strictEqual(r.lang,'hi-IN');
   assert.deepStrictEqual(r.photo,{sheet:true,opened:['environment',null],left:false});
   assert.ok(r.expAmt==='5000',JSON.stringify([r.expDesc,r.expAmt]));
 });
@@ -1874,6 +1874,34 @@ test('bolo page: keep talking, each thing lands in its box, check page, save all
   assert.ok(/Ho gaya/.test(r.done));
   assert.deepStrictEqual(r.undone,[0,100000,0,2]);
   assert.strictEqual(r.closed,true);
+});
+
+test('hindi speech: Devanagari from the phone fills the Bolo page and saves right; language choice',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    hkVoiceSpeak(false);
+    parties=[{id:1,name:'Aziz'},{id:2,name:'Bilal',openingBalance:100000}];karigars=[{id:7,name:'Awais'},{id:8,name:'Afzal'}];
+    suppliers=[{id:5,name:'Imran',openingBalance:1000000,payments:[]}];orders=[];expenses=[];bankTransactions=[];labours=[];saveAll();
+    let out={lang:hkSpeechLang(),norm:[hkNormSpeech('अवैस ने 5000 लिए'),hkNormSpeech('३९ के ५ दरवाजे'),hkSpellHindi('सलीम'),hkSpellHindi('दरवाजा')]};
+    hkSessionStart();await wait(40);
+    ['अज़ीज़ का ऑर्डर 39 के 5 दरवाजे और 33 के 10','एडवांस 10 हज़ार डिलीवरी 15 दिन','पेमेंट बिलाल 20 हज़ार','अवैस ने 5000 लिए, अफजल ने 1000 लिया, आज 800 चाय पे खर्चा','इमरान को 2 लाख दिए','5000 नहीं 4000'].forEach(t=>hkSessionTake(t));
+    out.items=hkSessItems().map(x=>[x.t,x.t==='order'?x.doors.map(d=>d.w+'x'+d.qty).join(','):x.amount,x.name||'']);
+    out.heard=hkSessItems()[0].heard;
+    out.langBtns=[...document.querySelectorAll('#hkSess .hk-ss-lang button')].map(b=>b.textContent);
+    hkSessionTake('बस');await wait(30);
+    await hkSessSave();await wait(100);
+    out.saved=[orders.length,orders[0]&&orders[0].partyId,getPartyBalance(parties[1]),karigars.find(k=>k.id===7).advances.map(a=>a.amount),karigars.find(k=>k.id===8).advances.map(a=>a.amount),karigars.length,expenses.map(e=>e.description+e.amount),hkSupplierBalance(suppliers[0])];
+    hkSessClose();
+    hkSpeechLang('ur-PK');out.lang2=hkSpeechLang();hkSpeechLang('hi-IN');
+    return out;
+  });
+  assert.strictEqual(r.lang,'hi-IN');
+  assert.deepStrictEqual(r.norm,['awais ne 5000 liye','39 ke 5 darwaze','saleem','darwaajaa']);
+  assert.deepStrictEqual(r.items,[['order','39x5,33x10',''],['in',20000,''],['liya',4000,'Awais'],['liya',1000,'Afzal'],['kharcha',800,''],['out',200000,'']]);
+  assert.ok(r.heard.startsWith('अज़ीज़ का ऑर्डर'),r.heard);
+  assert.deepStrictEqual(r.langBtns,['हिंदी','اردو','English']);
+  assert.deepStrictEqual(r.saved,[1,1,80000,[4000],[1000],2,['Chai800'],800000]);
+  assert.strictEqual(r.lang2,'ur-PK');
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
