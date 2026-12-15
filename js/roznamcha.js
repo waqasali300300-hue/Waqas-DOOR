@@ -50,7 +50,11 @@
         let name=k?k.name:cap((m?m[1]:seg.split(/\d/)[0]).replace(FILL,' ').replace(/\s+/g,' '));
         if(!name)return;
         // The exact name said ("اویس" = "Awais"), even when it is too short to search for.
-        if(!k&&window.hkSkel){let sk=hkSkel(name);k=karigars.find(x=>hkSkel(x.name)===sk&&sk)||null;if(k)name=k.name;}
+        if(!k&&window.hkSkel){
+          let loose=s=>hkSkel(s).replace(/j/g,'z').replace(/p(?=[^aeiou]|$)/g,'f');
+          let sk=hkSkel(name),lk=loose(name);
+          k=karigars.find(x=>sk&&hkSkel(x.name)===sk)||karigars.find(x=>lk&&loose(x.name)===lk)||null;if(k)name=k.name;
+        }
         items.push({kind:'liya',name,karigarId:k?k.id:null,amount:a,date,account:accountOf(t),note:''});
         lastKind='liya';
       }else if(SPENT.test(t)||lastKind==='kharcha'||/\b(pe|par|per)\b|پر|پے/.test(t)){

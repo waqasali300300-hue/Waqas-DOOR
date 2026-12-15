@@ -291,7 +291,7 @@
       let p=await sr.requestPermissions();
       if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){showToast('⚠️ Mic ki ijazat dein (phone settings → Apps → HK Doors)');return;}
       showToast('🎤 Boliye… maslan "kharcha bijli 5000"');
-      let r=await sr.start({language:'ur-PK',maxResults:1,prompt:'Boliye… maslan "kharcha bijli 5000"',partialResults:false,popup:true});
+      let r=await sr.start({language:(window.hkSpeechLang?hkSpeechLang():'ur-PK'),maxResults:1,prompt:'Boliye… maslan "kharcha bijli 5000"',partialResults:false,popup:true});
       let text=r&&r.matches&&r.matches[0];
       if(text)applyVoiceText(text);else showToast('⚠️ Awaaz nahi suni — dobara koshish karein');
     }catch(e){showToast('⚠️ Awaaz nahi suni — dobara koshish karein');}
@@ -301,7 +301,7 @@
     if(nsr){nativeVoice(nsr);return;}
     let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){showToast('⚠️ Is browser mein awaaz se likhna nahi chalta — Google Chrome istemal karein');return;}
-    let r=new SR();r.lang='ur-PK';r.interimResults=false;r.maxAlternatives=1;
+    let r=new SR();r.lang=(window.hkSpeechLang?hkSpeechLang():'ur-PK');r.interimResults=false;r.maxAlternatives=1;
     showToast('🎤 Boliye… maslan "kharcha bijli 5000"');
     r.onresult=e=>applyVoiceText(e.results[0][0].transcript);
     r.onerror=e=>showToast(e.error==='not-allowed'?'⚠️ Mic ki ijazat dein (browser settings)':'⚠️ Awaaz nahi suni — dobara koshish karein');

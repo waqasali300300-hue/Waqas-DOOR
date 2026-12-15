@@ -322,7 +322,7 @@
     if(nsr)return nativeListen(nsr);
     let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR)return origStart?origStart.apply(this,arguments):showToast('⚠️ Is browser mein awaaz nahi chalti — Google Chrome istemal karein');
-    rec=new SR();rec.lang='ur-PK';rec.interimResults=true;rec.maxAlternatives=5;
+    rec=new SR();rec.lang=(window.hkSpeechLang?hkSpeechLang():'ur-PK');rec.interimResults=true;rec.maxAlternatives=5;
     sheet(window.hkDictation&&orderOpen()?'Agle darwaze boliye… (ruknay ke liye "bas")':'Boliye… jo kholna hai');
     rec.onresult=e=>{
       let r=e.results[e.results.length-1];
@@ -351,7 +351,7 @@
       if(!(await sr.available()).available){showToast('⚠️ Is phone par awaaz se likhna nahi mila');return;}
       let p=await sr.requestPermissions();
       if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){showToast('⚠️ Mic ki ijazat dein (phone settings → Apps → HK Doors)');return;}
-      let r=await sr.start({language:'ur-PK',maxResults:5,prompt:'Boliye… maslan "Aziz ka khata"',partialResults:false,popup:true});
+      let r=await sr.start({language:(window.hkSpeechLang?hkSpeechLang():'ur-PK'),maxResults:5,prompt:'Boliye… maslan "Aziz ka khata"',partialResults:false,popup:true});
       let m=(r&&r.matches)||[];
       if(m.length)applyVoiceText(m[0],m.slice(1));else showToast('⚠️ Awaaz nahi suni — dobara koshish karein');
     }catch(e){showToast('⚠️ Awaaz nahi suni — dobara koshish karein');}

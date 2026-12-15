@@ -230,6 +230,7 @@
       <div class="hk-vlog-top"><span>✅ ${okN} ho gaye</span><span>⚠️ ${badN} nahi hue</span><span>Kul ${l.length}</span></div>
       <label class="hk-cmd-lag"><input type="checkbox" ${autoOn?'checked':''} onchange="hkVoiceAuto(this.checked)"> 🤖 Khud save karein (3 second baad, "Rok do" se ruk jaye)</label>
       <label class="hk-cmd-lag"><input type="checkbox" ${speakOn?'checked':''} onchange="hkVoiceSpeak(this.checked)"> 🔊 Kaam hone par bol kar batayein</label>
+      <div class="hk-ss-lang solid">🗣 Awaaz ki zubaan: ${(window.hkSpeechLangs||[]).map(([k,l])=>`<button class="${(window.hkSpeechLang&&hkSpeechLang())===k?'on':''}" onclick="hkSpeechLang('${k}');openVoiceLog()">${l}</button>`).join('')}</div>
       ${undoSnap?`<button class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-bottom:8px;" onclick="closeModal('hkVLog');hkVoiceUndo()">↩️ Aakhri kaam wapas lo</button>`:''}
       ${l.length?l.map(e=>`<div class="hk-vlog-row ${e.status}"><span class="i">${ICON[e.status]||'•'}</span><div><b>“${esc(e.heard)}”</b>
         <small>${esc(e.did||e.understood||'')}</small><small class="t">${day(e.at)}</small></div></div>`).join('')
