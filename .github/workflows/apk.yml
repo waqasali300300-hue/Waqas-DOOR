@@ -55,6 +55,10 @@ jobs:
           # The screen shrinks when the keyboard opens, so the field being typed in stays visible.
           sed -i 's#android:launchMode="singleTask"#android:launchMode="singleTask"\n            android:windowSoftInputMode="adjustResize"#' android/app/src/main/AndroidManifest.xml
           grep -q adjustResize android/app/src/main/AndroidManifest.xml
+          # App icon shortcuts (long-press) and the hkdoors:// link they open.
+          python3 -c "p='android/app/src/main/AndroidManifest.xml';s=open(p).read();assert s.count('</activity>')==1;x='<intent-filter><action android:name=\"android.intent.action.VIEW\" /><category android:name=\"android.intent.category.DEFAULT\" /><category android:name=\"android.intent.category.BROWSABLE\" /><data android:scheme=\"hkdoors\" /></intent-filter><meta-data android:name=\"android.app.shortcuts\" android:resource=\"@xml/shortcuts\" /></activity>';open(p,'w').write(s.replace('</activity>',x,1))"
+          grep -q 'android.app.shortcuts' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:scheme="hkdoors"' android/app/src/main/AndroidManifest.xml
           sed -i 's/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName "1.0"/versionName "1.${{ github.run_number }}"/' android/app/build.gradle
           grep -q 'versionCode ${{ github.run_number }}' android/app/build.gradle
           npx cap sync android

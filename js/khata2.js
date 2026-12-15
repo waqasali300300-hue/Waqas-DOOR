@@ -310,9 +310,17 @@
     let pb=parties.map(p=>({p,b:getPartyBalance(p)})),sb=suppliers.map(s=>({s,b:hkSupplierBalance(s)}));
     let lene=pb.filter(x=>x.b>0).reduce((s,x)=>s+x.b,0)+sb.filter(x=>x.b<0).reduce((s,x)=>s-x.b,0);
     let dene=sb.filter(x=>x.b>0).reduce((s,x)=>s+x.b,0)+pb.filter(x=>x.b<0).reduce((s,x)=>s-x.b,0);
+    // Karigars: mazdoori still due, less any advance not yet cut.
+    let kb=karigars.map(k=>{
+      let due=labours.filter(l=>String(l.karigarId)===String(k.id)).reduce((s,l)=>s+Math.max(0,num(l.totalCost)-num(l.paid)),0);
+      let adv=(k.advances||[]).reduce((s,a)=>s+num(a.amount)-num(a.used),0);
+      return {k,b:due-adv};
+    });
+    dene+=kb.filter(x=>x.b>0).reduce((s,x)=>s+x.b,0);
+    lene+=kb.filter(x=>x.b<0).reduce((s,x)=>s-x.b,0);
     let run=orders.filter(o=>(o.status||'pending')!=='delivered');
     let runVal=run.reduce((s,o)=>s+num(o.orderTotal),0),runDue=run.reduce((s,o)=>s+Math.max(0,num(o.orderTotal)-getOrderTotalPaid(o)),0);
-    return {acc,cash,lene,dene,run,runVal,runDue,pb,sb,net:cash+lene-dene};
+    return {acc,cash,lene,dene,run,runVal,runDue,pb,sb,kb,net:cash+lene-dene};
   }
   window.hkPosition=position;
   window.openMyPosition=function(){
@@ -327,9 +335,11 @@
     let accs=Object.entries(x.acc).filter(([,v])=>Math.abs(v)>=1).map(([a,v])=>`${esc(a)} ${fmtRs(v)}`).join(' · ');
     let line=(name,b,click)=>`<button type="button" class="hk-pos-row" onclick="${click}"><span>${esc(name)}</span><b>${big(b)}</b></button>`;
     let owe=x.sb.filter(e=>e.b>=1).sort((a,b)=>b.b-a.b).map(e=>line(e.s.name,e.b,`openSupplierLedger(${e.s.id})`))
-      .concat(x.pb.filter(e=>e.b<=-1).sort((a,b)=>a.b-b.b).map(e=>line(e.p.name+' (advance)',e.b,`openPartyLedger(${e.p.id})`)));
+      .concat(x.pb.filter(e=>e.b<=-1).sort((a,b)=>a.b-b.b).map(e=>line(e.p.name+' (advance)',e.b,`openPartyLedger(${e.p.id})`)))
+      .concat(x.kb.filter(e=>e.b>=1).sort((a,b)=>b.b-a.b).map(e=>line('👷 '+e.k.name+' (mazdoori)',e.b,`closeModal('hkPosModal');openKarigarPay()`)));
     let get=x.pb.filter(e=>e.b>=1).sort((a,b)=>b.b-a.b).map(e=>line(e.p.name,e.b,`openPartyLedger(${e.p.id})`))
-      .concat(x.sb.filter(e=>e.b<=-1).map(e=>line(e.s.name+' (advance diya)',e.b,`openSupplierLedger(${e.s.id})`)));
+      .concat(x.sb.filter(e=>e.b<=-1).map(e=>line(e.s.name+' (advance diya)',e.b,`openSupplierLedger(${e.s.id})`)))
+      .concat(x.kb.filter(e=>e.b<=-1).map(e=>line('👷 '+e.k.name+' (advance diya)',e.b,`closeModal('hkPosModal');openMazdoori&&openMazdoori(${e.k.id})`)));
     document.getElementById('hkPosB').innerHTML=`
       <div class="hk-pos-grid">
         ${tile('📤','Main ne dene hain',x.dene,'hk-pos-red',`${owe.length} khate`)}

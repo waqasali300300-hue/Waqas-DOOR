@@ -314,7 +314,7 @@
         if(it.karigar)setv('orderKarigarId',it.karigar);
         if(it.note)setv('orderNote',it.note);
         window.hkDictation=false;
-        saveOrder();await wait(150);
+        window._hkNoLossAsk=true;try{saveOrder();}finally{window._hkNoLossAsk=false;}await wait(150);
         let o=orders.length>before?orders[orders.length-1]:null;closeAll();
         return o?{ok:true,msg:`${o.orderNo} ban gaya — ${getPartyName(o.partyId)}, ${(o.doors||[]).reduce((s,d)=>s+num(d.qty),0)} darwaze, kul ${fmtRs(o.orderTotal)}`}:{ok:false,msg:'Order save nahi hua'};
       }
