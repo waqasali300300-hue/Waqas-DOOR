@@ -16,7 +16,7 @@
     ['paisa','💰','Paisa',['openMyPosition','openRoznamcha','tabBankBook','tabExpenses','openBills','openChequeListModal','openLoans','setSalesTarget']],
     ['karigar','👷','Karigar',['tabLabour','openMazdoori','openKarigarPay','openKarigarList','openAttendanceModal','openKarigarReport','openTools']],
     ['maal','🪵','Maal aur Rate',['tabInventory','tabPurchases','tabSuppliers','openWoodStockModal','openWoodBuyList','openStockCount','openPriceListModal','openRateChange','openRateListPdf','openRawMaterialCalcModal']],
-    ['report','📊','Reports',['tabReports','openProfitReport','openDesignReport','openYearReport','exportExcel','openActivityLog']],
+    ['report','📊','Reports',['tabReports','openProfitReport','openOrderProfit','openDesignReport','openYearReport','exportExcel','openActivityLog']],
     ['app','⚙️','Settings aur Madad',[]] // everything else
   ];
   const ABOUT={kaam:'Orders, estimate, production',gahak:'Khata, wasooli, parties',paisa:'Kul hisaab, bank, kharcha',
@@ -28,7 +28,7 @@
     openOldCustomers:'Purane Gahak',openImport:'Excel se Parties',tabInventory:'Stock',tabPurchases:'Khareed',tabSuppliers:'Suppliers',
     tabExpenses:'Kharcha',openRoznamcha:'Roznamcha',openMyPosition:'Kul Hisaab',openBills:'Mahana Bill',tabBankBook:'Bank / Cash',openChequeListModal:'Cheques',openLoans:'Zaati Qarz',
     tabReports:'Reports',openDesignReport:'Design Report',openYearReport:'Saal ka Hisaab',setSalesTarget:'Mahine ka Hadaf',
-    openStatements:'Mahana Statement',openProfitReport:'Munafa Report',exportExcel:'Excel Export',tabRecycle:'Recycle Bin',
+    openStatements:'Mahana Statement',openProfitReport:'Munafa Report',openOrderProfit:'Order ka Munafa',exportExcel:'Excel Export',tabRecycle:'Recycle Bin',
     openSearchModal:'Search',openQrScan:'QR Scan',openCalculator:'Calculator',openKarigarList:'Karigar',openTools:'Auzaar',
     openAttendanceModal:'Hazri',openWoodStockModal:'Wood Stock',openStockCount:'Stock Ginti',openPriceListModal:'Rate List',
     openRateChange:'Rate Badlein',openRateListPdf:'Rate List PDF',openCatalog:'Online Catalog',openRawMaterialCalcModal:'Material Calc',

@@ -1159,7 +1159,10 @@ test('auto system 2: wood and karigar by design, delivery date, wood warning, lo
     let woodAuto=currentOrderDoors[i].woodId;
     document.getElementById('orderKarigarId').value='';
     let toasts=[];let st=window.showToast;window.showToast=m=>{toasts.push(m);st(m);};
-    saveOrder();await wait(1200);closeModal('paymentReceiptModal');
+    saveOrder();await wait(100);
+    // This order sells below cost: the app asks first; save anyway.
+    if(document.getElementById('confirmModal').classList.contains('open'))customConfirmOk();
+    await wait(1100);closeModal('paymentReceiptModal');
     let o=orders[orders.length-1],lab=labours.find(l=>l.orderId===o.id);
     return {offer,loose,woodAuto,delivery:o.deliveryDate,karigar:o.karigarId,labKarigar:lab&&lab.karigarId,labCost:lab&&lab.totalCost,
       warn:toasts.some(t=>t.includes('Lakri kam')&&t.includes('Deodar'))};
@@ -1941,6 +1944,76 @@ test('bolo page with the keyboard mic: text written by the phone keyboard fills 
   assert.deepStrictEqual(r.afterEdit,[25000]);assert.strictEqual(r.count,2);
   assert.strictEqual(r.enter,true);assert.strictEqual(r.lines,4);
   assert.ok(/Check karein/.test(r.title),r.title);
+});
+
+test('pro features: order profit, below-cost warning, karigar dues in kul hisaab, supplier installments, ready message, spoken summary, shortcuts',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    let t=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    woodTypes=[{id:1,name:'Deodar',rate:5000}];
+    parties=[{id:1,name:'Aziz',phone:'0300',openingBalance:0}];karigars=[{id:7,name:'Rafiq',advances:[{id:1,amount:1000,used:0,date:iso(t)}]}];
+    orders=[{id:11,orderNo:'ORD-11',partyId:1,date:iso(t),orderTotal:50000,totalWoodCost:30000,doors:[{size:'39x80',qty:5,labourPerDoor:5000}],payments:[{id:1,amount:10000,date:iso(t)}],status:'cutting'},
+            {id:12,orderNo:'ORD-12',partyId:1,date:iso(t),orderTotal:20000,totalWoodCost:25000,doors:[{size:'33x80',qty:2}],payments:[],status:'pending'}];
+    labours=[{id:30,karigarId:7,orderId:11,totalCost:8000,paid:2000,date:iso(t)}];
+    suppliers=[{id:5,name:'Imran',openingBalance:1000000,payments:[]}];bankTransactions=[];saveAll();
+    let out={};
+    // 1. Profit.
+    let c=hkOrderProfit(orders[0]);out.profit=[c.bill,c.wood,c.lab,c.labReal,c.profit,c.margin];
+    viewOrderDetail(11);await wait(50);out.card=document.getElementById('hkProfitCard')?.innerText.replace(/\s+/g,' ');
+    out.topBox=[...document.querySelectorAll('#orderDetailContent .stat-card')].find(sc=>/net profit/i.test(sc.innerText))?.querySelector('.num').textContent;
+    closeModal('orderDetailModal');
+    openOrderProfit('month');await wait(30);out.list=[...document.querySelectorAll('#hkOpB .hk-dz-tbl tr')].slice(1).map(tr=>tr.cells[0].querySelector('b').textContent);
+    out.lossNote=document.getElementById('hkOpB').innerText.includes('1 order nuksan');
+    closeModal('hkOpModal');
+    // 2. Below cost in the form: warning + question before saving.
+    openOrderModal();await wait(40);document.getElementById('orderPartyId').value='1';
+    addDoorFromSize('45x80');let i=currentOrderDoors.length-1;
+    document.getElementById('doorWood_'+i)&&(document.getElementById('doorWood_'+i).value='1');updateDoor(i);
+    document.getElementById('doorRate_'+i).value=1;updateDoor(i);updateOrderTotals();await wait(30);
+    out.warn=document.getElementById('hkLossWarn')?.innerText||'';
+    let n0=orders.length;saveOrder();await wait(60);
+    out.asked=document.getElementById('confirmModal').classList.contains('open')&&orders.length===n0;
+    customConfirmCancel&&customConfirmCancel();closeModal('orderModal');
+    // 3. Karigar dues: 8000-2000 due, less 1000 advance = 5000 owed.
+    let pos=hkPosition();out.kar=pos.kb.map(x=>[x.k.name,x.b]);
+    openMyPosition();await wait(30);out.posText=document.getElementById('hkPosB').innerText.includes('Rafiq (mazdoori)');closeModal('hkPosModal');
+    // 4. Installment plan: 2 lakh every month on a day 1 day from now.
+    let d1=new Date();d1.setDate(d1.getDate()+1);let day=Math.min(28,d1.getDate());
+    openSupplierLedger(5);await wait(30);hkPlanForm(5);
+    document.getElementById('hkPlAmt').value=200000;document.getElementById('hkPlFreq').value='month';hkPlanForm2();document.getElementById('hkPlDay').value=String(day);
+    hkPlanSave(5);await wait(30);
+    let pi=hkPlanInfo(suppliers[0]);out.plan=[pi.left,pi.done,suppliers[0].plan.amount];
+    out.planCard=document.getElementById('hkPlanCard')?.innerText.includes('Baqi qistein');
+    closeModal('hkSupLedgerModal');
+    renderAll();await wait(30);
+    out.attention=document.getElementById('hmAttention').innerText.includes('Imran ki qist');
+    // 5. Ready message offered when an order turns ready.
+    updateOrderStatus(11,'ready');await wait(400);
+    out.ready=document.getElementById('hkVRes')?.innerText.includes('ORD-11 tayyar');
+    let shared=null;window.hkShareImage=async(h,f,ph,cap)=>{shared={f,ph,cap,html:h};return 'shared';};
+    hkSendReady(11);await wait(30);
+    out.sent=[shared&&shared.ph,shared&&/Baqi raqam: Rs.40,000/.test(shared.cap),shared&&/tayyar/.test(shared.html)];
+    // 6. Spoken summary.
+    let s=hkDaySummary();out.say=[s.lines.length>=3,/डिलीवरी/.test(s.say),/Aziz से/.test(s.say)];
+    let spoke=null;window.hkSpeak=async x=>{spoke=x;return true;};
+    applyVoiceText('aaj ka hisaab sunao');await wait(50);
+    out.sayBanner=document.getElementById('hkVRes')?.innerText.includes('Aaj aaye');
+    // 7. Shortcuts.
+    out.go=[hkGo('payment'),hkGo('nothing')];await wait(500);
+    out.payOpen=document.getElementById('hkPeModal')?.classList.contains('open');
+    out.sayBtn=!!document.getElementById('hkSayBtn');
+    return out;
+  });
+  assert.deepStrictEqual(r.profit,[50000,30000,8000,true,12000,24]);
+  assert.ok(/Munafa · 24%/.test(r.card)&&/Tayyar ka paigham/.test(r.card),r.card);
+  assert.strictEqual(r.topBox,'Rs.12,000');
+  assert.deepStrictEqual(r.list,['ORD-12','ORD-11']);assert.strictEqual(r.lossNote,true);
+  assert.ok(/Kam rate/.test(r.warn),r.warn);assert.strictEqual(r.asked,true);
+  assert.deepStrictEqual(r.kar,[['Rafiq',5000]]);assert.strictEqual(r.posText,true);
+  assert.deepStrictEqual(r.plan,[5,false,200000]);assert.strictEqual(r.planCard,true);assert.strictEqual(r.attention,true);
+  assert.strictEqual(r.ready,true);assert.deepStrictEqual(r.sent,['0300',true,true]);
+  assert.deepStrictEqual(r.say,[true,true,true]);assert.strictEqual(r.sayBanner,true);
+  assert.deepStrictEqual(r.go,[true,false]);assert.strictEqual(r.payOpen,true);assert.strictEqual(r.sayBtn,true);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{

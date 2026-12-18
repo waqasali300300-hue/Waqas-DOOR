@@ -34,5 +34,51 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bolo — awaaz se likhein",
+      "short_name": "Bolo",
+      "url": "./index.html?go=bolo",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Naya Order",
+      "short_name": "Naya Order",
+      "url": "./index.html?go=order",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Payment",
+      "short_name": "Payment",
+      "url": "./index.html?go=payment",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Kul Hisaab",
+      "short_name": "Kul Hisaab",
+      "url": "./index.html?go=hisaab",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
