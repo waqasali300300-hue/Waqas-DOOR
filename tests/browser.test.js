@@ -2094,6 +2094,42 @@ test('voice commands: names in Urdu or Roman letters, every kind of command open
   assert.strictEqual(r.search,'kuch bhi nahi');
 });
 
+test('home screen widget feed: open orders only, no money or phones, follows changes, new code and off',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    localStorage.setItem('ww_fb_cfg',JSON.stringify({apiKey:'k',authDomain:'d',projectId:'hkw-doors',appId:'a'}));
+    db=__mockDb();__cloud.public={};cloudEnabled=true;
+    parties=[{id:1,name:'Aziz bhai',phone:'03001234567'},{id:2,name:'Bilal',phone:'03119998887'}];
+    karigars=[{id:7,name:'Aslam'},{id:8,name:'Nadeem'}];
+    labours=[{id:30,orderId:6,karigarId:8,totalCost:5000}];
+    orders=[{id:5,orderNo:'ORD-7',partyId:1,date:'2026-11-01',deliveryDate:'2026-11-20',status:'cutting',karigarId:7,orderTotal:90000,doors:[{size:'45x80',qty:2,doorAmount:90000}],payments:[]},
+            {id:6,orderNo:'ORD-8',partyId:2,date:'2026-11-02',deliveryDate:'2026-11-10',status:'pending',orderTotal:55555,doors:[{size:'39x80',qty:1}],payments:[]},
+            {id:9,orderNo:'ORD-9',partyId:2,date:'2026-10-01',status:'delivered',orderTotal:1,doors:[],payments:[]}];
+    saveAll();
+    let menu=!!document.getElementById('hkWidgetBtn');
+    await hkWidgetOn();
+    let t1=businessProfile.widgetToken,code=document.getElementById('hkWidgetCode')?.value;
+    let first=JSON.parse(JSON.stringify(__cloud.public['w_'+t1]));
+    orders[1].status='assembly';saveAll();
+    await wait(3400);
+    let later=__cloud.public['w_'+t1];
+    let p=hkWidgetNewCode();await wait(100);customConfirmOk();await p;
+    let t2=businessProfile.widgetToken,oldGone=!__cloud.public['w_'+t1],newThere=!!__cloud.public['w_'+t2];
+    p=hkWidgetOff();await wait(100);customConfirmOk();await p;
+    return {menu,t1,t2,code,first,later,oldGone,newThere,offGone:!__cloud.public['w_'+t2],tokenAfter:businessProfile.widgetToken};
+  });
+  assert.ok(r.menu,'menu item');
+  assert.ok(/^[a-z2-9]{16}$/.test(r.t1),r.t1);
+  assert.strictEqual(r.code,'hkw-doors/'+r.t1);
+  assert.deepStrictEqual(r.first.orders.map(o=>[o.no,o.party,o.doors,o.stage,o.karigar,o.date,o.due]),
+    [['ORD-8','Bilal','1 door','pending','Nadeem','2026-11-02','2026-11-10'],['ORD-7','Aziz bhai','2 doors','cutting','Aslam','2026-11-01','2026-11-20']]);
+  const all=JSON.stringify(r.first);
+  assert.ok(!all.includes('90000')&&!all.includes('55555')&&!all.includes('0300')&&!all.includes('ORD-9'),all);
+  assert.strictEqual(r.later.orders[0].stage,'assembly');
+  assert.ok(r.t2&&r.t2!==r.t1&&r.oldGone&&r.newThere,'new code replaces the old one');
+  assert.ok(r.offGone&&!r.tokenAfter,'off removes the list');
+});
+
 (async()=>{
   const server=await serve();
   const url=`http://localhost:${server.address().port}/index.html`;
