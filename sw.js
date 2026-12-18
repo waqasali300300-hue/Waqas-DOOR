@@ -51,6 +51,7 @@ const APP_SHELL = [
   './js/session.js',
   './js/pro.js',
   './js/notify.js',
+  './js/widget.js',
   './js/menu.js',
   './js/lang.js',
   './js/speed.js',
