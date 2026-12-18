@@ -1044,7 +1044,7 @@ test('new main menu: groups, quick actions, most used, search, staff; phone remi
   assert.deepStrictEqual(r.fav,['tabOrders','openBills']);
   assert.deepStrictEqual(r.labels,['Orders','Zaati Qarz','Mahana Bill']);
   assert.deepStrictEqual([r.tab,r.use],['tabKhata',1]);
-  assert.deepStrictEqual(r.shown.sort(),['openPriceListModal','openRateChange','openRateListPdf'].sort());
+  assert.deepStrictEqual(r.shown.sort(),['openPriceListModal','openRateChange','openRateHistory','openRateListPdf'].sort());
   assert.strictEqual(r.staffSeesReports,false);
   assert.strictEqual(r.plan.length,3,JSON.stringify(r.plan));
   assert.ok(r.plan[0][1].includes('ORD-1')&&r.plan[0][1].includes('1 order late'),r.plan[0][1]);
@@ -2047,6 +2047,76 @@ test('stays quick with lots of data: only the open screen redraws, long lists sh
   assert.strictEqual(r.first,true);assert.strictEqual(r.cards,100);assert.strictEqual(r.more,251);
   assert.strictEqual(r.search,true);
   assert.deepStrictEqual([r.p1,r.p1b,r.p1c,r.copy],[126,127,126,126]);
+});
+
+test('work load, karigar speed, job card, cheque bounce, zakat, rates, naap booking, delivery signature, backup, month report, slow payers, route',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    let iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    let day=k=>{let d=new Date();d.setDate(d.getDate()+k);return iso(d);};
+    let shared=[];window.hkShareImage=async(h,f,ph,cap)=>{shared.push({h,f,ph,cap});return 'shared';};
+    parties=[{id:1,name:'Aziz',phone:'0300',address:'Model Town',area:'Lahore'},{id:2,name:'Bilal',address:'Gulberg',openingBalance:200000}];
+    karigars=[{id:7,name:'Rafiq',phone:'0311'}];woodTypes=[{id:1,name:'Deodar',rate:5000}];
+    orders=[{id:11,orderNo:'ORD-11',partyId:1,date:day(-5),deliveryDate:day(1),status:'cutting',karigarId:7,orderTotal:100000,doors:[{size:'39x80',qty:20,woodId:1}],payments:[]},
+            {id:12,orderNo:'ORD-12',partyId:2,date:day(-200),deliveryDate:day(0),status:'ready',orderTotal:50000,doors:[{size:'33x80',qty:2}],payments:[],statusAt:{ready:day(-3)}}];
+    labours=[];purchases=[{id:1,item:'Deodar',rate:9000,qty:1,date:day(-90)},{id:2,item:'Deodar',rate:10000,qty:1,date:day(-5)}];
+    cheques=[];bankTransactions=[{id:1,type:'deposit',account:'Cash',amount:300000,date:day(0)}];inventory=[{id:1,name:'Kabza',qty:10,cost:100}];saveAll();renderAll();
+    let out={};
+    // 1+2 Work load: 20 doors at 2/day = 10 days, ORD-11 due tomorrow → late.
+    businessProfile.capacity=2;let p=hkWorkPlan();out.plan=[p.total,p.days,p.rows.find(x=>x.o.id===11).late,p.need>2];
+    openWorkload();await wait(30);out.wl=document.getElementById('hkWorkModalB').innerText.includes('waqt par nahi');closeModal('hkWorkModal');
+    out.speed=hkKarigarSpeed().map(x=>[x.k.name,x.busy]);
+    openOrderModal();await wait(40);out.hint=!!document.getElementById('hkWlHint');
+    document.getElementById('orderPartyId').value='2';document.getElementById('orderPartyId').dispatchEvent(new Event('change',{bubbles:true}));
+    out.slowWarn=document.getElementById('hkSlowWarn')?.innerText||'';closeModal('orderModal');
+    // 3 Job card.
+    hkJobCard(11);await wait(20);out.job=[shared[0].ph,/39x80/.test(shared[0].h),/Job Card/.test(shared[0].h)];
+    // 4 Cheque cleared then bounced → amount owed again.
+    cheques=[{id:50,type:'received',partyId:1,amount:40000,chequeNo:'77',bankName:'HBL',dueDate:day(0),status:'pending'}];saveAll();
+    let b0=getPartyBalance(parties[0]);
+    openChequeListModal();await wait(30);markChequeCleared(50);await wait(30);customConfirmOk();await wait(60);
+    let b1=getPartyBalance(parties[0]);
+    document.querySelectorAll('.modal.open').forEach(m=>{if(m.id!=='confirmModal')closeModal(m.id);});
+    markChequeBounced(50);await wait(30);customConfirmOk();await wait(500);
+    if(document.getElementById('confirmModal').classList.contains('open'))customConfirmCancel();
+    out.cheque=[b0,b1,getPartyBalance(parties[0]),cheques[0].status,bankTransactions.filter(t=>/Cheque/.test(t.description||'')).length];
+    // 5 Zakat.
+    openZakat();await wait(20);out.zakat=document.getElementById('hkZakatModalB').innerText.includes('Zakat (2.5%)');closeModal('hkZakatModal');
+    // 6 Rate history.
+    let rh=hkRateHistory();out.rate=[rh[0].name,rh[0].chg];
+    // 7 Naap booking → order.
+    openNaap();await wait(20);document.getElementById('hkNpName').value='Saleem';document.getElementById('hkNpAddr').value='DHA';document.getElementById('hkNpDate').value=day(0);hkNaapSave();await wait(20);
+    renderAll();await wait(20);out.naapHome=document.getElementById('hmAttention').innerText.includes('Naap: Saleem');
+    hkNaapDone(businessProfile.naap[0].id);await wait(150);out.naapOrder=[document.getElementById('orderModal').classList.contains('open'),parties.some(p=>p.name==='Saleem')];closeModal('orderModal');
+    // 8 Delivery with signature.
+    hkDeliverSign(12);await wait(30);let c=document.getElementById('hkSgPad');c._ink=true;hkSignSave(12);await wait(30);
+    out.sign=[orders.find(o=>o.id===12).status,!!orders.find(o=>o.id===12).deliveredAt,/Delivery Rasid/.test(shared[shared.length-1].h),!('signature' in orders.find(o=>o.id===12))];
+    // 9 Backup (download fallback here).
+    let dl=0;let oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(/Backup/.test(this.download))dl++;};
+    out.bk=await hkSendBackup();HTMLAnchorElement.prototype.click=oc;out.bkFile=dl;
+    // 11 Month report.
+    let ms=hkMonthStats(day(0).slice(0,7));out.month=[ms.orders>=1,ms.sale>=100000];
+    // 13 Slow payers.
+    out.slow=parties.filter(p=>hkPayHabit(p).slow).map(p=>p.name);
+    // 15 Route.
+    orders.find(o=>o.id===11).status='ready';
+    openRoute();await wait(20);out.route=[/Aziz/.test(window._hkRouteText),/maps\/dir/.test(window._hkRouteMap||'')];
+    out.menu=['hkWlBtn','hkNaapBtn','hkRouteBtn','hkSlowBtn','hkZakatBtn','hkMonthBtn','hkRateHBtn'].every(id=>document.getElementById(id));
+    return out;
+  });
+  assert.deepStrictEqual(r.plan,[20,10,true,true]);assert.strictEqual(r.wl,true);
+  assert.deepStrictEqual(r.speed,[['Rafiq',20]]);assert.strictEqual(r.hint,true);
+  assert.ok(/Bilal/.test(r.slowWarn),r.slowWarn);
+  assert.deepStrictEqual(r.job,['0311',true,true]);
+  assert.deepStrictEqual(r.cheque,[100000,60000,100000,'bounced',0]);
+  assert.strictEqual(r.zakat,true);
+  assert.deepStrictEqual(r.rate,['Deodar',11]);
+  assert.strictEqual(r.naapHome,true);assert.deepStrictEqual(r.naapOrder,[true,true]);
+  assert.deepStrictEqual(r.sign,['delivered',true,true,true]);
+  assert.strictEqual(r.bk,true);assert.strictEqual(r.bkFile,1);
+  assert.deepStrictEqual(r.month,[true,true]);
+  assert.deepStrictEqual(r.slow,['Bilal']);
+  assert.deepStrictEqual(r.route,[true,true]);assert.strictEqual(r.menu,true);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{

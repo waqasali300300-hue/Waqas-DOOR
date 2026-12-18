@@ -982,3 +982,17 @@ body.dark-mode .hk-ss-res.ok{background:#0f2e22;color:#a7f3d0;}body.dark-mode .h
 .hk-loss-warn[hidden]{display:none;}
 body.dark-mode .hk-loss-warn{background:#3b1414;color:#fecaca;}
 .hk-more{width:100%;justify-content:center;margin:8px 0 4px;}
+/* Work load, bookings, signature, warnings */
+.hk-wl-stages{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;}
+.hk-wl-stages div{border:1px solid var(--border);border-radius:10px;padding:7px 4px;text-align:center;}
+.hk-wl-stages b{display:block;font-size:17px;}
+.hk-wl-stages small{font-size:9.5px;color:var(--gray-500);}
+.hk-wl-hint{display:block;font-size:10.5px;color:#4c1d95;margin-top:4px;}
+.hk-naap{border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:7px;font-size:12.5px;}
+.hk-naap small{display:block;font-size:10.5px;color:var(--gray-500);margin-top:2px;}
+.hk-naap.today{border-color:#f59e0b;background:#fffbeb;}
+body.dark-mode .hk-naap.today{background:#3a2a10;}
+.hk-sign-pad{width:100%;height:170px;border:2px dashed var(--border);border-radius:12px;background:#fff;touch-action:none;}
+.hk-slow-warn{display:block;font-size:11px;font-weight:700;color:#b91c1c;margin-top:4px;}
+.hk-slow-warn:empty{display:none;}
+.hk-month-prev{transform:scale(.58);transform-origin:top left;width:172%;height:auto;margin-bottom:-42%;pointer-events:none;}
