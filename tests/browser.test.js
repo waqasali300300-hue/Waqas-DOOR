@@ -2016,6 +2016,39 @@ test('pro features: order profit, below-cost warning, karigar dues in kul hisaab
   assert.deepStrictEqual(r.go,[true,false]);assert.strictEqual(r.payOpen,true);assert.strictEqual(r.sayBtn,true);
 });
 
+test('stays quick with lots of data: only the open screen redraws, long lists show more on request, party orders stay right',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    parties=[{id:1,name:'Aziz'},{id:2,name:'Bilal'}];
+    orders=Array.from({length:250},(_,k)=>({id:1000+k,orderNo:'ORD-'+k,partyId:k%2?2:1,date:'2026-11-01',orderTotal:1000,payments:[]}));saveAll();
+    switchTab('tabHome');renderAll();
+    let out={};
+    // While Home is open the Orders list is not redrawn…
+    orders.push({id:5000,orderNo:'ORD-NEW',partyId:1,date:'2026-12-01',orderTotal:5000,payments:[]});saveAll();renderAll();
+    out.notYet=!document.getElementById('ordersList').innerText.includes('ORD-NEW');
+    // …it is drawn, fresh, when opened: newest 100 first, then more on request.
+    switchTab('tabOrders');await wait(30);
+    out.first=document.querySelector('#ordersList .order-card').innerText.includes('ORD-NEW');
+    out.cards=document.querySelectorAll('#ordersList .order-card').length;
+    document.querySelector('#ordersList .hk-more').click();await wait(30);
+    out.more=document.querySelectorAll('#ordersList .order-card').length;
+    // Search still looks through everything.
+    document.getElementById('orderSearch').value='ORD-3';renderOrders();
+    out.search=[...document.querySelectorAll('#ordersList .order-card')].some(c=>/ORD-3\b/.test(c.innerText));
+    document.getElementById('orderSearch').value='';
+    // A party's orders follow changes at once.
+    out.p1=getPartyOrders(1).length;
+    orders.push({id:6000,orderNo:'ORD-X',partyId:1,orderTotal:1,payments:[]});out.p1b=getPartyOrders(1).length;
+    orders[0].partyId=2;saveAll();out.p1c=getPartyOrders(1).length;
+    let a=getPartyOrders(1);a.length=0;out.copy=getPartyOrders(1).length;
+    return out;
+  });
+  assert.strictEqual(r.notYet,true);
+  assert.strictEqual(r.first,true);assert.strictEqual(r.cards,100);assert.strictEqual(r.more,251);
+  assert.strictEqual(r.search,true);
+  assert.deepStrictEqual([r.p1,r.p1b,r.p1c,r.copy],[126,127,126,126]);
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));

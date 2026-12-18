@@ -22,9 +22,9 @@
   function banner(html,cls,btns){if(window.hkVoiceBanner)return hkVoiceBanner(html,cls||'ok',btns||[]);showToast(html.replace(/<[^>]+>/g,''));}
 
   // ════════ 1. Profit of each order ════════
-  function cost(o){
+  function cost(o,labBy){
     let wood=num(o.totalWoodCost)||(o.doors||[]).reduce((s,d)=>s+(typeof getDoorWoodCost==='function'?getDoorWoodCost(d):0),0);
-    let real=labours.filter(l=>l.orderId===o.id).reduce((s,l)=>s+num(l.totalCost),0);
+    let real=labBy?(labBy.get(o.id)||0):labours.filter(l=>l.orderId===o.id).reduce((s,l)=>s+num(l.totalCost),0);
     let plan=(o.doors||[]).reduce((s,d)=>s+num(d.labourPerDoor),0)||num(o.totalLabour);
     let lab=real||plan;
     let hw=num(o.materialCost);
@@ -65,7 +65,8 @@
   window.openOrderProfit=function(range){
     range=range||'month';
     let t=today(),from=range==='month'?t.slice(0,7)+'-01':range==='year'?t.slice(0,4)+'-01-01':'0000';
-    let list=orders.filter(o=>String(o.date||'')>=from).map(o=>({o,c:cost(o)})).sort((a,b)=>a.c.profit-b.c.profit);
+    let labBy=new Map();labours.forEach(l=>labBy.set(l.orderId,(labBy.get(l.orderId)||0)+num(l.totalCost)));
+    let list=orders.filter(o=>String(o.date||'')>=from).map(o=>({o,c:cost(o,labBy)})).sort((a,b)=>a.c.profit-b.c.profit);
     let T=k=>list.reduce((s,x)=>s+x.c[k],0);
     let m=document.getElementById('hkOpModal');
     if(!m){m=document.createElement('div');m.className='modal';m.id='hkOpModal';
