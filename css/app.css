@@ -981,3 +981,4 @@ body.dark-mode .hk-ss-res.ok{background:#0f2e22;color:#a7f3d0;}body.dark-mode .h
 .hk-loss-warn{margin-top:8px;padding:9px 11px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:600;}
 .hk-loss-warn[hidden]{display:none;}
 body.dark-mode .hk-loss-warn{background:#3b1414;color:#fecaca;}
+.hk-more{width:100%;justify-content:center;margin:8px 0 4px;}

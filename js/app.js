@@ -1691,7 +1691,8 @@ function renderOrders(){
     return o.orderNo.toLowerCase().includes(q)||party.includes(q);
   });
   if(!filtered.length){list.innerHTML='<div class="empty-state"><div class="e-icon">📋</div><p>No orders found</p></div>';return;}
-  list.innerHTML=filtered.slice().reverse().map(o=>{
+  let _lim=window.hkListLimit?hkListLimit('orders'):1e9;
+  list.innerHTML=filtered.slice(-_lim).reverse().map(o=>{
     let paid=getOrderTotalPaid(o);
     let balance=o.orderTotal-paid;
     let statusClass=balance<=0?'paid':paid>0?'partial':'unpaid';
@@ -2709,15 +2710,16 @@ function saveLabour(){
 function renderLabourList(){
   let list=document.getElementById('labourList');
   let q=document.getElementById('labourSearch')?.value?.toLowerCase()||'';
+  let _om=new Map(orders.map(o=>[o.id,o]));
   let filtered=labours.filter(l=>{
     let k=getKarigarName(l.karigarId).toLowerCase();
-    let o=orders.find(x=>x.id===l.orderId);
+    let o=_om.get(l.orderId);
     let on=o?o.orderNo.toLowerCase():'';
     let pn=o?getPartyName(o.partyId).toLowerCase():'';
     return k.includes(q)||on.includes(q)||pn.includes(q);
   });
   if(!filtered.length){list.innerHTML='<div class="empty-state"><div class="e-icon">👷</div><p>No labour records</p></div>';return;}
-  let totalDoors=filtered.reduce((s,l)=>{let o=orders.find(x=>x.id===l.orderId);return s+(o?.doors?.length||0);},0);
+  let totalDoors=filtered.reduce((s,l)=>{let o=_om.get(l.orderId);return s+(o?.doors?.length||0);},0);
   let totalCost=filtered.reduce((s,l)=>s+l.totalCost,0);
   let totalPaid=filtered.reduce((s,l)=>s+(l.paid||0),0);
   document.getElementById('labTotalDoors').textContent=totalDoors;
@@ -2725,8 +2727,9 @@ function renderLabourList(){
   document.getElementById('labTotalPaid').textContent=fmtRs(totalPaid);
   document.getElementById('labTotalDue').textContent=fmtRs(totalCost-totalPaid);
 
-  list.innerHTML=filtered.slice().reverse().map(l=>{
-    let o=orders.find(x=>x.id===l.orderId);
+  let _lim=window.hkListLimit?hkListLimit('labour'):1e9;
+  list.innerHTML=filtered.slice(-_lim).reverse().map(l=>{
+    let o=_om.get(l.orderId);
     let p=o?getPartyById(o.partyId):null;
     let pName=l.partyName||(p?p.name:'');
     let pAddr=l.partyAddress||(p?getFullAddress(p):'');
@@ -4260,7 +4263,8 @@ function renderBankBook(){
   document.getElementById('bankTotalBank').textContent=fmtRs(bankBal);
   document.getElementById('bankTotalAll').textContent=fmtRs(cashBal+bankBal);
 
-  list.innerHTML=filtered.slice().reverse().map(t=>`
+  let _lim=window.hkListLimit?hkListLimit('bank'):1e9;
+  list.innerHTML=filtered.slice(-_lim).reverse().map(t=>`
     <div class="khata-card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-weight:700;">${t.type==='deposit'?'📥':'📤'} ${t.account}</span>

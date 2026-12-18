@@ -4,7 +4,7 @@
 // away; libraries and icons come from the saved copy.
 // Change CACHE_VERSION whenever files are added to APP_SHELL.
 
-const CACHE_VERSION = 'v52';
+const CACHE_VERSION = 'v53';
 const CACHE_NAME = 'hk-wood-doors-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 4000;
 const APP_SHELL = [
@@ -53,6 +53,7 @@ const APP_SHELL = [
   './js/notify.js',
   './js/menu.js',
   './js/lang.js',
+  './js/speed.js',
   './vendor/xlsx.mini.min.js',
   './vendor/firebase-app-compat.js',
   './vendor/firebase-firestore-compat.js',
