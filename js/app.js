@@ -4023,7 +4023,8 @@ function renderChequeListModalBody(){
         <button class="btn btn-outline btn-xs" onclick="openChequeModal(${c.id})">✏️ Edit</button>
         <button class="btn btn-danger btn-xs" onclick="deleteCheque(${c.id})">🗑</button>
       </div>`:`
-      <button class="btn btn-danger btn-xs" onclick="deleteCheque(${c.id})">🗑 Delete Record</button>`}
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">${c.status==='cleared'&&c.type==='received'?`<button class="btn btn-outline btn-xs" onclick="markChequeBounced(${c.id})">❌ Bounce ho gaya (wapas khate mein)</button>`:''}
+      <button class="btn btn-danger btn-xs" onclick="deleteCheque(${c.id})">🗑 Delete Record</button></div>`}
     </div>`;
   }
 
@@ -4122,6 +4123,7 @@ function markChequeCleared(id){
       let p=getPartyById(c.partyId);
       if(!p){showToast('⚠️ Party nahi mili');return;}
       let remaining=c.amount,allocation=[];
+      c.made={pays:[],pps:[],txs:[]};
       let pOrders=getPartyOrders(p.id).filter(o=>(o.orderTotal-getOrderTotalPaid(o))>0).sort((a,b)=>new Date(a.date)-new Date(b.date));
       for(let o of pOrders){
         if(remaining<=0)break;
@@ -4130,7 +4132,9 @@ function markChequeCleared(id){
         if(!o.payments)o.payments=[];
         let bankTxId=newId();
         bankTransactions.push({id:bankTxId,type:'deposit',account:c.bankName||'Bank',amount:applyAmt,date,description:`Cheque #${c.chequeNo||''} from ${p.name} (${o.orderNo})`,createdAt:new Date().toISOString()});
-        o.payments.push({id:Date.now()+Math.floor(Math.random()*1000),amount:applyAmt,date,method:'Cheque · '+(c.bankName||''),note:c.note||'',user:activeUserId,bankTxId});
+        let payId=Date.now()+Math.floor(Math.random()*1000);
+        o.payments.push({id:payId,amount:applyAmt,date,method:'Cheque · '+(c.bankName||''),note:c.note||'',user:activeUserId,bankTxId});
+        c.made.pays.push({o:o.id,id:payId});c.made.txs.push(bankTxId);
         allocation.push({label:o.orderNo,amount:applyAmt,fullySettled:applyAmt>=due});
         remaining-=applyAmt;
       }
@@ -4138,7 +4142,9 @@ function markChequeCleared(id){
         if(!p.partyPayments)p.partyPayments=[];
         let bankTxId=newId();
         bankTransactions.push({id:bankTxId,type:'deposit',account:c.bankName||'Bank',amount:remaining,date,description:`Cheque #${c.chequeNo||''} from ${p.name} (Opening Balance)`,createdAt:new Date().toISOString()});
-        p.partyPayments.push({id:Date.now(),amount:remaining,date,method:'Cheque · '+(c.bankName||''),note:c.note||'',bankTxId});
+        let ppId=Date.now();
+        p.partyPayments.push({id:ppId,amount:remaining,date,method:'Cheque · '+(c.bankName||''),note:c.note||'',bankTxId});
+        c.made.pps.push(ppId);c.made.txs.push(bankTxId);
         allocation.push({label:'Opening Balance / Purani Baqi',amount:remaining,fullySettled:getPartyBalance(p)<=0});
       }
       c.status='cleared';
@@ -4164,6 +4170,21 @@ function markChequeCleared(id){
 function markChequeBounced(id){
   let c=cheques.find(x=>x.id===id);
   if(!c)return;
+  if(c.status==='cleared'&&c.type==='received'){
+    customConfirm(`Yeh cheque clear hone ke baad bounce hui? ${fmtRs(c.amount)} wapas ${getPartyName(c.partyId)} ke khate mein baqi ho jayenge aur bank se nikal jayenge.`,()=>{
+      let m=c.made||{pays:[],pps:[],txs:[]};
+      m.pays.forEach(x=>{let o=orders.find(y=>y.id===x.o);if(o&&o.payments)o.payments=o.payments.filter(pp=>pp.id!==x.id);});
+      let p=getPartyById(c.partyId);
+      if(p&&p.partyPayments)p.partyPayments=p.partyPayments.filter(pp=>!m.pps.includes(pp.id));
+      bankTransactions=bankTransactions.filter(t=>!m.txs.includes(t.id));
+      if(p)p.updatedAt=new Date().toISOString();
+      c.status='bounced';c.bouncedDate=new Date().toISOString().slice(0,10);c.made=null;
+      saveAll();renderChequeListModalBody();renderAll();
+      showToast(`❌ Cheque bounce — ${fmtRs(c.amount)} phir se ${p?p.name:''} ke khate mein baqi`);
+      if(p&&p.phone&&window.openWA)setTimeout(()=>customConfirm(`${p.name} ko WhatsApp par batayein ke cheque wapas aa gaya?`,()=>openWA(p.phone,`Assalam-o-Alaikum ${p.name},\nAap ka cheque #${c.chequeNo||''} (${fmtRs(c.amount)}) bank se wapas aa gaya hai. Meharbani kar ke yeh raqam ada kar dein.\n${businessProfile.name||''}`),{title:'💬 Batayein',okText:'Haan',danger:false}),400);
+    },{title:'❌ Cheque Bounce Hui?',okText:'Haan, Bounce Hui'});
+    return;
+  }
   customConfirm('Yeh cheque bounce/wapas ho gayi hai? Party abhi bhi yeh raqam owe karti hai — Khata mein koi tabdeeli nahi hogi, sirf status update hoga.',()=>{
     c.status='bounced';
     saveAll();
