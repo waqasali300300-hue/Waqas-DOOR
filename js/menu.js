@@ -11,13 +11,13 @@
 // working, and items added later are sorted in too.
 (function(){
   const GROUPS=[
-    ['kaam','🛒','Orders aur Kaam',['tabHome','tabOrders','openNaap','openRoute','openWorkload','openQuickPrice','openAlbum','openQuotationList','tabProduction','openWorkshopBoard','openCuttingPicker','openMorning','openDayClose']],
-    ['gahak','📒','Gahak aur Wasooli',['tabKhata','tabParties','openSlowPayers','openBulkReminders','openReminderCenter','openOldCustomers','openStatements','openCatalog','openImport']],
+    ['kaam','🛒','Orders',['tabHome','tabOrders','openNaap','openRoute','openWorkload','openQuickPrice','openAlbum','openQuotationList','tabProduction','openWorkshopBoard','openCuttingPicker','openMorning','openDayClose']],
+    ['gahak','📒','Gahak',['tabKhata','tabParties','openSlowPayers','openBulkReminders','openReminderCenter','openOldCustomers','openStatements','openCatalog','openImport']],
     ['paisa','💰','Paisa',['openMyPosition','openRoznamcha','openZakat','tabBankBook','tabExpenses','openBills','openChequeListModal','openLoans','setSalesTarget']],
     ['karigar','👷','Karigar',['tabLabour','openMazdoori','openKarigarPay','openKarigarList','openAttendanceModal','openKarigarReport','openTools']],
-    ['maal','🪵','Maal aur Rate',['tabInventory','tabPurchases','openRateHistory','tabSuppliers','openWoodStockModal','openWoodBuyList','openStockCount','openPriceListModal','openRateChange','openRateListPdf','openRawMaterialCalcModal']],
+    ['maal','🪵','Maal',['tabInventory','tabPurchases','openRateHistory','tabSuppliers','openWoodStockModal','openWoodBuyList','openStockCount','openPriceListModal','openRateChange','openRateListPdf','openRawMaterialCalcModal']],
     ['report','📊','Reports',['tabReports','openMonthReport','openProfitReport','openOrderProfit','openDesignReport','openYearReport','exportExcel','openActivityLog']],
-    ['app','⚙️','Settings aur Madad',[]] // everything else
+    ['app','⚙️','Settings',[]] // everything else
   ];
   const ABOUT={kaam:'Orders, estimate, production',gahak:'Khata, wasooli, parties',paisa:'Kul hisaab, bank, kharcha',
     karigar:'Labour, mazdoori, hazri',maal:'Stock, khareed, rate list',report:'Munafa, saal, excel',app:'Backup, cloud, settings'};
@@ -75,11 +75,14 @@
         <div class="hk-menu-recent" id="hkMenuRecent"></div>
         <div class="hk-menu-sec hk-menu-fav" id="hkMenuFav" hidden><div class="hk-menu-title">⭐ Aksar istemal <small class="hk-pin-hint">kisi bhi button ko dabaye rakhein → 📌 upar lag jayega</small></div><div class="hk-menu-grid"></div></div>
         <div class="hk-menu-cards" id="hkMenuCards">${GROUPS.map(([id,icon,title])=>`<button class="hk-menu-card" data-card="${id}" onclick="hkOpenMenuGroup('${id}')">
-          <span class="hk-mc-icon">${icon}</span><span class="hk-mc-text"><b>${title}</b><small>${ABOUT[id]||''}</small></span><span class="hk-mc-n"></span><span class="hk-mc-alert" hidden></span></button>`).join('')}</div>`+
+          <span class="hk-mc-icon">${icon}</span><span class="hk-mc-text"><b>${title}</b><small>${ABOUT[id]||''}</small></span><span class="hk-mc-n"></span><span class="hk-mc-alert" hidden></span></button>`).join('')}
+          <button class="hk-menu-card hk-mc-all" data-card="all" onclick="hkOpenMenuGroup('all')"><span class="hk-mc-icon">🗂</span><span class="hk-mc-text"><b>Sab</b><small>Har cheez ek list mein</small></span><span class="hk-mc-n"></span></button></div>`+
         GROUPS.map(([id,icon,title])=>`<div class="hk-menu-sec" data-group="${id}">
           <button class="hk-menu-title" onclick="hkMenuHome()"><span class="hk-menu-back">‹ Wapas</span><span>${icon} ${title}</span></button>
           <div class="hk-menu-grid"></div></div>`).join('');
       if(search)search.after(wrap);else body.prepend(wrap);
+      let mic=wrap.querySelector('.hk-menu-voice');
+      if(search&&mic){search.classList.add('hk-has-mic');search.appendChild(mic);}
     }
     sortItems();
     renderFav();
@@ -89,13 +92,15 @@
   // Card counts: what this user can open in each group (staff see fewer).
   function renderCards(){
     document.querySelectorAll('#hkMenuCards .hk-menu-card').forEach(c=>{
-      let n=[...document.querySelectorAll(`#hkMenu .hk-menu-sec[data-group="${c.dataset.card}"] .drawer-item`)].filter(b=>!b.classList.contains('hk-staff-hide')).length;
+      let sel=c.dataset.card==='all'?'#hkMenu .hk-menu-sec[data-group] .drawer-item':`#hkMenu .hk-menu-sec[data-group="${c.dataset.card}"] .drawer-item`;
+      let n=[...document.querySelectorAll(sel)].filter(b=>!b.classList.contains('hk-staff-hide')).length;
       c.querySelector('.hk-mc-n').textContent=n;
       c.hidden=!n;
     });
     try{
       let al=alerts();
       document.querySelectorAll('#hkMenuCards .hk-menu-card').forEach(c=>{
+        if(c.dataset.card==='all')return;
         let a=al[c.dataset.card],el=c.querySelector('.hk-mc-alert');
         el.hidden=!a;if(a){el.textContent=a.n;el.title=a.why;c.querySelector('small').textContent=a.why;}
         else c.querySelector('small').textContent=ABOUT[c.dataset.card]||'';
