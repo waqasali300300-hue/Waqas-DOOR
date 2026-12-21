@@ -996,3 +996,60 @@ body.dark-mode .hk-naap.today{background:#3a2a10;}
 .hk-slow-warn{display:block;font-size:11px;font-weight:700;color:#b91c1c;margin-top:4px;}
 .hk-slow-warn:empty{display:none;}
 .hk-month-prev{transform:scale(.58);transform-origin:top left;width:172%;height:auto;margin-bottom:-42%;pointer-events:none;}
+
+/* ══ Main menu v3: everything on one screen ══ */
+.drawer-head{padding:10px 12px 10px!important;}
+.hk-menu-head .hk-menu-logo{width:38px;height:38px;border-radius:11px;}
+.hk-menu-name{font-size:15px!important;}
+.drawer-body{padding:10px 10px 14px!important;}
+/* Search with the mic inside */
+.drawer-body .search-bar.hk-has-mic{position:relative;}
+.drawer-body .search-bar.hk-has-mic input{padding-right:52px;}
+.search-bar .hk-menu-voice{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:4px;border-radius:12px;background:linear-gradient(135deg,#1c4482,#0f2347);box-shadow:none;}
+.search-bar .hk-menu-voice .hk-mv-i{width:34px;height:34px;font-size:17px;background:none;}
+.search-bar .hk-menu-voice .hk-mv-t{display:none;}
+/* Quick actions: one compact row */
+.hk-menu-quick{margin:10px 0 8px!important;gap:6px!important;}
+.hk-menu-quick button{padding:7px 2px 6px!important;font-size:10.5px!important;border-radius:14px!important;}
+.hk-menu-quick button span{width:32px!important;height:32px!important;font-size:16px!important;}
+/* Favourites and recent: one scrolling line each */
+#hkMenuFav{margin:0 0 6px;}
+#hkMenuFav .hk-menu-title,.hk-menu-recent .hk-menu-title{font-size:10.5px!important;padding:2px 2px 4px!important;color:#7a879a!important;}
+.hk-pin-hint{display:none;}
+#hkMenuFav .hk-menu-grid{display:flex!important;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;}
+#hkMenuFav .hk-menu-grid::-webkit-scrollbar{display:none;}
+#hkMenu #hkMenuFav .drawer-item{flex:0 0 auto;flex-direction:row;min-height:0;padding:6px 10px 6px 6px;gap:6px;border-radius:999px;font-size:11.5px;white-space:nowrap;}
+#hkMenu #hkMenuFav .drawer-item .t-icon{width:26px;height:26px;font-size:14px;}
+#hkMenu #hkMenuFav .drawer-item .t-label{-webkit-line-clamp:1;}
+#hkMenu #hkMenuFav .drawer-item.hk-pinned::after{top:-2px;right:-2px;}
+.hk-menu-recent .hk-chips{margin-bottom:4px;}
+.hk-menu-recent .hk-chips button{padding:5px 10px;font-size:11px;}
+/* Groups: 2 rows of 4 */
+.hk-menu-cards{grid-template-columns:repeat(4,1fr)!important;gap:7px!important;margin-top:8px!important;}
+.hk-menu-card{flex-direction:column!important;align-items:center!important;justify-content:center;text-align:center!important;gap:5px!important;padding:10px 4px 8px!important;min-height:0!important;border-radius:16px!important;}
+.hk-mc-icon{width:44px!important;height:44px!important;font-size:22px!important;border-radius:14px!important;}
+.hk-mc-text{flex:0 0 auto!important;}
+.hk-mc-text b{font-size:11.5px!important;}
+.hk-mc-text small,.hk-menu-card .hk-mc-n{display:none!important;}
+.hk-mc-alert{top:3px!important;right:5px!important;}
+.hk-mc-all .hk-mc-icon{background:#f1f5f9;}
+/* Inside a group: 4 small tiles a row */
+#hkMenu .hk-menu-sec .hk-menu-grid{grid-template-columns:repeat(4,1fr)!important;gap:6px!important;}
+#hkMenu .hk-menu-sec .drawer-item{min-height:66px;padding:8px 2px 6px;font-size:10px;gap:4px;}
+#hkMenu .hk-menu-sec .drawer-item .t-icon{width:34px;height:34px;font-size:17px;}
+#hkMenu[data-view="all"]:not(.searching) .hk-menu-sec[data-group]{display:block!important;}
+#hkMenu[data-view="all"] .hk-menu-sec[data-group] .hk-menu-back{display:none;}
+#hkMenu[data-view="all"] .hk-menu-sec[data-group]:first-of-type .hk-menu-back{display:inline-block;}
+#hkMenu[data-view="all"]:not(.searching) .hk-menu-quick,#hkMenu[data-view="all"]:not(.searching) #hkMenuFav,#hkMenu[data-view="all"]:not(.searching) .hk-menu-recent{display:none!important;}
+@media (max-width:360px){.hk-menu-cards{gap:5px!important;}.hk-mc-icon{width:38px!important;height:38px!important;}.hk-mc-text b{font-size:10.5px!important;}}
+body.dark-mode .hk-mc-all .hk-mc-icon{background:#273246;}
+/* Laptop sidebar: 2 tiles a row */
+@media (min-width:1024px){
+  .hk-menu-cards{grid-template-columns:1fr 1fr!important;}
+  .hk-menu-card{flex-direction:row!important;justify-content:flex-start;text-align:left!important;padding:8px!important;}
+  .hk-mc-icon{width:32px!important;height:32px!important;font-size:16px!important;}
+  #hkMenu .hk-menu-sec .hk-menu-grid{grid-template-columns:1fr!important;}
+}
+#hkMenu #hkMenuFav .drawer-item{width:auto!important;max-width:none;}
+.search-bar .hk-menu-voice{padding:2px;right:3px;border-radius:10px;}
+.search-bar .hk-menu-voice .hk-mv-i{width:30px;height:30px;font-size:15px;}

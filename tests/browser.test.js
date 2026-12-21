@@ -1412,7 +1412,7 @@ test('main menu in two steps: group cards, open a group, back, search, staff',as
     activeUserId=null;updateUserBadge();closeDrawer();
     return out;
   });
-  assert.strictEqual(r.view,'home');assert.strictEqual(r.cards,7);assert.strictEqual(r.tilesHome,0);
+  assert.strictEqual(r.view,'home');assert.strictEqual(r.cards,8);assert.strictEqual(r.tilesHome,0);
   assert.deepStrictEqual(r.fav,['tabKhata','tabOrders','openMyPosition','openKarigarPay','tabBankBook','tabInventory']);
   assert.strictEqual(r.voice,true);
   assert.ok(r.inGroup.includes('openMazdoori')&&r.inGroup.includes('tabLabour')&&!r.inGroup.includes('tabOrders'),JSON.stringify(r.inGroup));
@@ -1745,6 +1745,7 @@ test('roznamcha: speak who took money and what was spent, check screen, auto sav
     applyVoiceText('اویس نے پانچ ہزار لیے، افضل نے ایک ہزار لیا');await wait(700);
     out.urdu=[karigars.find(k=>k.name==='Awais').advances.length,karigars.find(k=>k.name==='Afzal').advances.length,karigars.length];
     // 5. The table.
+    out.monday=new Date().getDay()===1;   // on a Monday "kal" belongs to last week
     openRoznamcha('week');await wait(50);
     out.tiles=[...document.querySelectorAll('#hkRozB .hk-k3-tile b')].map(b=>b.textContent);
     out.people=[...document.querySelectorAll('#hkRozB .hk-dz-tbl')[0].querySelectorAll('tr')].slice(1).map(tr=>tr.cells[0].querySelector('b')?.textContent+'|'+tr.cells[2].textContent);
@@ -1769,7 +1770,7 @@ test('roznamcha: speak who took money and what was spent, check screen, auto sav
   assert.deepStrictEqual(r.redo,[1000,1200]);
   assert.deepStrictEqual(r.urdu,[3,3,2]);
   assert.strictEqual(r.tiles.length,3);
-  assert.ok(r.people.some(p=>/^Awais\|Rs.12,500$/.test(p))&&r.people.some(p=>/^Afzal\|Rs.3,200$/.test(p)),JSON.stringify(r.people));
+  assert.ok(r.people.some(p=>/^Awais\|Rs.12,500$/.test(p))&&r.people.some(p=>p===(r.monday?'Afzal|Rs.2,000':'Afzal|Rs.3,200')),JSON.stringify(r.people));
   assert.deepStrictEqual(r.order,[['39x78',6]]);
   assert.strictEqual(r.menu,true);
 });
@@ -2117,6 +2118,39 @@ test('work load, karigar speed, job card, cheque bounce, zakat, rates, naap book
   assert.deepStrictEqual(r.month,[true,true]);
   assert.deepStrictEqual(r.slow,['Bilal']);
   assert.deepStrictEqual(r.route,[true,true]);assert.strictEqual(r.menu,true);
+});
+
+test('party delete takes the whole khata to the Recycle Bin and restore brings it all back; menu fits one screen',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    parties=[{id:1,name:'Aziz',openingBalance:1000,partyPayments:[{id:5,amount:500,date:'2026-12-01',bankTxId:91}]},{id:2,name:'Bilal'}];
+    orders=[{id:11,orderNo:'ORD-11',partyId:1,date:'2026-12-01',orderTotal:5000,payments:[{id:6,amount:2000,date:'2026-12-02',bankTxId:92}]},{id:12,orderNo:'ORD-12',partyId:2,date:'2026-12-01',orderTotal:3000,payments:[]}];
+    bankTransactions=[{id:91,type:'deposit',account:'Cash',amount:500,date:'2026-12-01'},{id:92,type:'deposit',account:'Cash',amount:2000,date:'2026-12-02'},{id:93,type:'deposit',account:'Cash',amount:7,date:'2026-12-02'}];
+    deletedItems=[];saveAll();
+    switchTab('tabKhata');await wait(50);
+    let out={btn:!!document.querySelector('#khataContent .hk-pdel')};
+    document.querySelector('#khataContent .hk-k3-card .hk-pdel').click();await wait(30);
+    out.ask=document.getElementById('confirmModalMsg').textContent.includes('Recycle Bin');
+    customConfirmOk();await wait(60);
+    out.after=[parties.map(p=>p.name),orders.map(o=>o.orderNo),bankTransactions.map(t=>t.id),deletedItems.length];
+    switchTab('tabRecycle');await wait(30);
+    out.bin=document.getElementById('recycleList').innerText.includes('Aziz — khata ke saath');
+    restoreItem(0);await wait(30);
+    out.back=[parties.map(p=>p.name).sort(),orders.length,bankTransactions.length,getPartyBalance(parties.find(p=>p.name==='Aziz')),deletedItems.length];
+    // Menu fits one phone screen.
+    switchTab('tabHome');openDrawer();await wait(200);
+    let b=document.querySelector('#drawerNav .drawer-body');out.fits=b.scrollHeight<=b.clientHeight+2;
+    out.tiles=document.querySelectorAll('#hkMenuCards .hk-menu-card').length;
+    hkOpenMenuGroup('all');await wait(30);
+    out.all=[...document.querySelectorAll('#hkMenu .hk-menu-sec[data-group]')].filter(s=>s.offsetParent!==null).length;
+    closeDrawer();
+    return out;
+  });
+  assert.strictEqual(r.btn,true);assert.strictEqual(r.ask,true);
+  assert.deepStrictEqual(r.after,[['Bilal'],['ORD-12'],[93],1]);
+  assert.strictEqual(r.bin,true);
+  assert.deepStrictEqual(r.back,[['Aziz','Bilal'],2,3,3500,0]);
+  assert.strictEqual(r.fits,true);assert.strictEqual(r.tiles,8);assert.strictEqual(r.all,7);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
