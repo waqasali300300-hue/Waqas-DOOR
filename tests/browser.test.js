@@ -2194,6 +2194,44 @@ test('whatsapp: shared message fills the Bolo page, shared photo goes to an orde
   assert.strictEqual(r.kday,true);assert.strictEqual(r.self,'0300999');assert.strictEqual(r.menu,true);
 });
 
+test('whatsapp orders arrive by themselves: only order/money messages kept, matched to the party, one tap to the Bolo page; paste',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    localStorage.removeItem('hk_wa_inbox');
+    parties=[{id:1,name:'Aziz',phone:'0300-1112223'},{id:2,name:'Bilal',phone:'0301'}];orders=[];saveAll();
+    let listeners={},taken=[
+      {title:'Aziz',text:'39 ke 5 darwaze aur 33 ke 10 chahiye',time:1},
+      {title:'+92 300 1112223',text:'payment 20 hazar bhej di hai',time:2},
+      {title:'Ammi',text:'khana kha liya?',time:3},
+      {title:'Family Group',text:'Bilal: kal shaadi hai',time:4},
+      {title:'Saleem',text:'45 80 2 jori ka order',time:5}];
+    window.hkNative=true;
+    window.Capacitor={isNativePlatform:()=>true,Plugins:{HkNotif:{takeAll:async()=>{let x=taken;taken=[];return {items:x};},isEnabled:async()=>({enabled:false}),openSettings:async()=>{window._opened=true;},addListener:(n,cb)=>{listeners[n]=cb;}}}};
+    await openWaInbox();await wait(50);
+    let box=document.getElementById('hkWaBoxB').innerText;
+    let out={kept:JSON.parse(localStorage.getItem('hk_wa_inbox')).map(x=>[x.who,x.kind,x.partyId]),
+      setup:/Ijazat dein/.test(box),noPrivate:!/khana/.test(box)&&!/shaadi/.test(box)};
+    hkWaAllow();await wait(20);out.settings=!!window._opened;
+    // A live message while the app is open.
+    hkWaTake([{title:'Bilal',text:'Bilal: advance 5000 de diye',time:6}]);
+    renderAll();await wait(30);out.home=document.getElementById('hmAttention').innerText.match(/(\d+) naye order/)?.[1];
+    // One tap: Aziz's message on the Bolo page with his name.
+    let az=JSON.parse(localStorage.getItem('hk_wa_inbox')).find(x=>x.who==='Aziz');
+    await hkWaUse(az.id);await wait(1600);
+    out.bolo=hkSessItems().map(x=>x.t+':'+x.party+':'+(x.doors||[]).map(d=>d.w+'x'+d.qty).join(','));
+    hkSessClose();
+    // Paste button.
+    hkSessionStart();await wait(150);out.pasteBtn=!!document.getElementById('hkSsPaste');hkSessClose();
+    window.hkNative=false;delete window.Capacitor;
+    return out;
+  });
+  assert.deepStrictEqual(r.kept,[['Aziz','order',1],['+92 300 1112223','payment',1],['Saleem','order',null]]);
+  assert.strictEqual(r.setup,true);assert.strictEqual(r.noPrivate,true);assert.strictEqual(r.settings,true);
+  assert.strictEqual(r.home,'4');
+  assert.deepStrictEqual(r.bolo,['order:1:39x5,33x10']);
+  assert.strictEqual(r.pasteBtn,true);
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
