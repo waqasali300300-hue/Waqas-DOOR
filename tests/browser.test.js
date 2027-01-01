@@ -2096,7 +2096,7 @@ test('work load, karigar speed, job card, cheque bounce, zakat, rates, naap book
     let dl=0;let oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(/Backup/.test(this.download))dl++;};
     out.bk=await hkSendBackup();HTMLAnchorElement.prototype.click=oc;out.bkFile=dl;
     // 11 Month report.
-    let ms=hkMonthStats(day(0).slice(0,7));out.month=[ms.orders>=1,ms.sale>=100000];
+    let ms=hkMonthStats(day(-5).slice(0,7));out.month=[ms.orders>=1,ms.sale>=100000];
     // 13 Slow payers.
     out.slow=parties.filter(p=>hkPayHabit(p).slow).map(p=>p.name);
     // 15 Route.
@@ -2151,6 +2151,47 @@ test('party delete takes the whole khata to the Recycle Bin and restore brings i
   assert.strictEqual(r.bin,true);
   assert.deepStrictEqual(r.back,[['Aziz','Bilal'],2,3,3500,0]);
   assert.strictEqual(r.fits,true);assert.strictEqual(r.tiles,8);assert.strictEqual(r.all,7);
+});
+
+test('whatsapp: shared message fills the Bolo page, shared photo goes to an order, broadcast, thanks, karigar day, evening summary',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    let iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    let day=k=>{let d=new Date();d.setDate(d.getDate()+k);return iso(d);};
+    let opened=[],shared=[];window.openWA=(ph,t)=>opened.push([ph,t]);window.hkShareImage=async(h,f,ph,cap)=>{shared.push({h,f,ph});return 'shared';};
+    parties=[{id:1,name:'Aziz',phone:'03001112223'},{id:2,name:'Bilal',phone:'0301',openingBalance:5000},{id:3,name:'Noman'}];
+    karigars=[{id:7,name:'Rafiq'}];businessProfile.phone='0300999';
+    orders=[{id:11,orderNo:'ORD-11',partyId:1,date:day(-10),status:'cutting',karigarId:7,orderTotal:1000,doors:[{size:'39x80',qty:5}],payments:[]},
+            {id:12,orderNo:'ORD-12',partyId:2,date:day(-20),status:'delivered',statusAt:{delivered:day(-1)},orderTotal:1000,doors:[],payments:[]}];saveAll();
+    let out={};
+    // 1. A message shared from WhatsApp (the phone app's share) lands on the Bolo page.
+    window.hkNative=true;
+    window.Capacitor={isNativePlatform:()=>true,Plugins:{SendIntent:{checkSendIntentReceived:async()=>({title:'',description:'Aziz ka order 33 ke 10 darwaze, advance 10 hazar',type:'text/plain'})}}};
+    window.dispatchEvent(new Event('sendIntentReceived'));await wait(1800);
+    out.bolo=[!!document.getElementById('hkSess'),hkSessItems().map(x=>x.t+':'+(x.doors?x.doors.map(d=>d.w+'x'+d.qty).join(','):x.amount)),hkSessItems()[0]&&hkSessItems()[0].advance];
+    hkSessClose();window.hkNative=false;delete window.Capacitor;
+    // 2. A shared photo → pick the order.
+    let c=document.createElement('canvas');c.width=40;c.height=30;c.getContext('2d').fillRect(0,0,40,30);
+    await hkReceiveShared({image:c.toDataURL('image/png'),text:'ye design'});await wait(100);
+    out.chooser=document.getElementById('hkSharePhoto').classList.contains('open');
+    await hkPhotoToOrder(11);await wait(50);out.photo=/^data:image\/jpeg/.test(orders[0].designPhoto||'');
+    // 4. Broadcast to customers with a balance.
+    openBroadcast();await wait(30);document.getElementById('hkBcWho').value='due';document.getElementById('hkBcText').value='Salam {naam}, {shop}';
+    hkBcStart();await wait(20);out.bc=[opened.length,opened[0]&&opened[0][1]];
+    // 5. Thanks the day after delivery.
+    renderAll();await wait(30);out.thanksNote=document.getElementById('hmAttention').innerText.includes('Bilal ko shukriya');
+    hkSendThanks(12);out.thanks=[!!orders[1].thanksAt,/shukriya/.test(opened[opened.length-1][1])];
+    // 6 + 7.
+    hkKarigarDay();await wait(20);out.kday=/Rafiq/.test(shared[0].h)&&/39x80/.test(shared[0].h);
+    hkDaySelf();await wait(20);out.self=shared[1].ph;
+    out.menu=['hkBcBtn','hkKdBtn','hkSelfBtn'].every(id=>document.getElementById(id));
+    return out;
+  });
+  assert.deepStrictEqual(r.bolo,[true,['order:33x10'],10000]);
+  assert.strictEqual(r.chooser,true);assert.strictEqual(r.photo,true);
+  assert.deepStrictEqual(r.bc,[1,'Salam Aziz, HK WOOD DOORS']);
+  assert.strictEqual(r.thanksNote,true);assert.deepStrictEqual(r.thanks,[true,true]);
+  assert.strictEqual(r.kday,true);assert.strictEqual(r.self,'0300999');assert.strictEqual(r.menu,true);
 });
 
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{

@@ -12,18 +12,18 @@
 (function(){
   const GROUPS=[
     ['kaam','🛒','Orders',['tabHome','tabOrders','openNaap','openRoute','openWorkload','openQuickPrice','openAlbum','openQuotationList','tabProduction','openWorkshopBoard','openCuttingPicker','openMorning','openDayClose']],
-    ['gahak','📒','Gahak',['tabKhata','tabParties','openSlowPayers','openBulkReminders','openReminderCenter','openOldCustomers','openStatements','openCatalog','openImport']],
+    ['gahak','📒','Gahak',['tabKhata','tabParties','openSlowPayers','openBroadcast','openBulkReminders','openReminderCenter','openOldCustomers','openStatements','openCatalog','openImport']],
     ['paisa','💰','Paisa',['openMyPosition','openRoznamcha','openZakat','tabBankBook','tabExpenses','openBills','openChequeListModal','openLoans','setSalesTarget']],
-    ['karigar','👷','Karigar',['tabLabour','openMazdoori','openKarigarPay','openKarigarList','openAttendanceModal','openKarigarReport','openTools']],
+    ['karigar','👷','Karigar',['tabLabour','hkKarigarDay','openMazdoori','openKarigarPay','openKarigarList','openAttendanceModal','openKarigarReport','openTools']],
     ['maal','🪵','Maal',['tabInventory','tabPurchases','openRateHistory','tabSuppliers','openWoodStockModal','openWoodBuyList','openStockCount','openPriceListModal','openRateChange','openRateListPdf','openRawMaterialCalcModal']],
-    ['report','📊','Reports',['tabReports','openMonthReport','openProfitReport','openOrderProfit','openDesignReport','openYearReport','exportExcel','openActivityLog']],
+    ['report','📊','Reports',['tabReports','hkDaySelf','openMonthReport','openProfitReport','openOrderProfit','openDesignReport','openYearReport','exportExcel','openActivityLog']],
     ['app','⚙️','Settings',[]] // everything else
   ];
   const ABOUT={kaam:'Orders, estimate, production',gahak:'Khata, wasooli, parties',paisa:'Kul hisaab, bank, kharcha',
     karigar:'Labour, mazdoori, hazri',maal:'Stock, khareed, rate list',report:'Munafa, saal, excel',app:'Backup, cloud, settings'};
   const DEFAULT_FAV=['tabKhata','tabOrders','openMyPosition','openKarigarPay','tabBankBook','tabInventory'];
   const SHORT={tabHome:'Home',openMorning:'Subah ka Khaka',openDayClose:'Aaj ka Hisaab',openKarigarPay:'Karigar Payment',openMazdoori:'Di hui Mazdoori',openWoodBuyList:'Lakri List',
-    tabOrders:'Orders',openNaap:'Naap Booking',openRoute:'Delivery Rasta',openWorkload:'Kaam ka Bojh',openSlowPayers:'Der se Dene Wale',openZakat:'Zakat',openRateHistory:'Rate Record',openMonthReport:'Mahana Report',hkSendBackup:'Backup Drive par',openQuickPrice:'Fauri Qeemat',openAlbum:'Design Album',openQuotationList:'Estimates',tabProduction:'Production',openWorkshopBoard:'Kaam ka Board',openCuttingPicker:'Cutting List',
+    tabOrders:'Orders',openNaap:'Naap Booking',openRoute:'Delivery Rasta',openWorkload:'Kaam ka Bojh',openSlowPayers:'Der se Dene Wale',openBroadcast:'Sab ko Paigham',hkKarigarDay:'Kaarigar ko Aaj ka Kaam',hkDaySelf:'Hisaab apne WhatsApp',openZakat:'Zakat',openRateHistory:'Rate Record',openMonthReport:'Mahana Report',hkSendBackup:'Backup Drive par',openQuickPrice:'Fauri Qeemat',openAlbum:'Design Album',openQuotationList:'Estimates',tabProduction:'Production',openWorkshopBoard:'Kaam ka Board',openCuttingPicker:'Cutting List',
     tabLabour:'Labour',openKarigarReport:'Karigar Report',tabKhata:'Party Khata',openBulkReminders:'Wasooli Yaad Dahani',tabParties:'Parties',
     openOldCustomers:'Purane Gahak',openImport:'Excel se Parties',tabInventory:'Stock',tabPurchases:'Khareed',tabSuppliers:'Suppliers',
     tabExpenses:'Kharcha',openRoznamcha:'Roznamcha',openMyPosition:'Kul Hisaab',openBills:'Mahana Bill',tabBankBook:'Bank / Cash',openChequeListModal:'Cheques',openLoans:'Zaati Qarz',
