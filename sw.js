@@ -4,7 +4,7 @@
 // away; libraries and icons come from the saved copy.
 // Change CACHE_VERSION whenever files are added to APP_SHELL.
 
-const CACHE_VERSION = 'v55';
+const CACHE_VERSION = 'v56';
 const CACHE_NAME = 'hk-wood-doors-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 4000;
 const APP_SHELL = [
@@ -52,6 +52,7 @@ const APP_SHELL = [
   './js/pro.js',
   './js/pro2.js',
   './js/partydel.js',
+  './js/wa.js',
   './js/notify.js',
   './js/widget.js',
   './js/menu.js',
@@ -131,6 +132,20 @@ function cacheFirst(req) {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  // Shared from WhatsApp (or any app) to the installed app: keep it, open the app.
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    event.respondWith((async () => {
+      try {
+        const form = await req.formData();
+        const c = await caches.open('hk-share-in');
+        await c.put('/hk-shared-text', new Response(JSON.stringify({ title: form.get('title') || '', text: [form.get('text'), form.get('url')].filter(Boolean).join(' ') })));
+        const f = form.get('image');
+        if (f && f.size) await c.put('/hk-shared-image', new Response(f));
+      } catch (e) {}
+      return Response.redirect('./index.html?share=1', 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Google Fonts: keep a copy so text looks the same offline.
