@@ -63,8 +63,8 @@ jobs:
           # WhatsApp orders: a notification listener the owner turns on in phone settings.
           test -f android/app/src/main/java/com/hkwooddoors/erp/MainActivity.java
           cp native/*.java android/app/src/main/java/com/hkwooddoors/erp/
-          python3 -c "p='android/app/src/main/AndroidManifest.xml';s=open(p).read();assert s.count('</application>')==1;x='<service android:name=\".HkNotifService\" android:label=\"HK Doors — WhatsApp orders\" android:permission=\"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE\" android:exported=\"true\"><intent-filter><action android:name=\"android.service.notification.NotificationListenerService\" /></intent-filter></service></application>';open(p,'w').write(s.replace('</application>',x,1))"
-          grep -q 'HkNotifService' android/app/src/main/AndroidManifest.xml
+          # (its service is declared only in HK-Doors-WhatsApp.apk, built last: phones can
+          # refuse to install a downloaded app that reads notifications.)
           grep -q 'registerPlugin(HkNotifPlugin.class)' android/app/src/main/java/com/hkwooddoors/erp/MainActivity.java
           grep -q 'android.app.shortcuts' android/app/src/main/AndroidManifest.xml
           grep -q 'android:scheme="hkdoors"' android/app/src/main/AndroidManifest.xml
@@ -108,9 +108,18 @@ jobs:
           openssl pkcs12 -export -inkey "$K/key.pem" -in "$K/cert.pem" -name hkdoors -out "$K/upload.p12" -passout env:APK_SIGN_PASSWORD
           jarsigner -keystore "$K/upload.p12" -storetype PKCS12 -storepass:env APK_SIGN_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 \
             -signedjar ../HK-Doors-PlayStore.aab android/app/build/outputs/bundle/release/app-release.aab hkdoors
-          rm -rf "$K"
           jarsigner -verify ../HK-Doors-PlayStore.aab | tail -1
           ls -la ../HK-Doors-PlayStore.aab
+          # WhatsApp APK: the same app plus the notification listener for WhatsApp orders.
+          echo "window.HK_APK_BUILD=${{ github.run_number }};window.HK_WA_APK=1;" > android/app/src/main/assets/public/js/apk-build.js
+          python3 -c "p='android/app/src/main/AndroidManifest.xml';s=open(p).read();assert s.count('</application>')==1;x='<service android:name=\".HkNotifService\" android:label=\"HK Doors — WhatsApp orders\" android:permission=\"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE\" android:exported=\"true\"><intent-filter><action android:name=\"android.service.notification.NotificationListenerService\" /></intent-filter></service></application>';open(p,'w').write(s.replace('</application>',x,1))"
+          grep -q 'HkNotifService' android/app/src/main/AndroidManifest.xml
+          (cd android && ./gradlew assembleRelease --no-daemon --stacktrace)
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned-wa.apk
+          "$BT/apksigner" sign --key "$K/key.pk8" --cert "$K/cert.der" --out ../HK-Doors-WhatsApp.apk aligned-wa.apk
+          "$BT/apksigner" verify ../HK-Doors-WhatsApp.apk
+          rm -rf "$K"
+          ls -la ../HK-Doors-WhatsApp.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -118,6 +127,7 @@ jobs:
           path: |
             HK-Doors.apk
             HK-Doors-PlayStore.aab
+            HK-Doors-WhatsApp.apk
 
       - name: Publish on the apk-latest release
         if: github.event_name != 'pull_request'
@@ -125,7 +135,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest HK-Doors.apk HK-Doors-PlayStore.aab \
+          gh release create apk-latest HK-Doors.apk HK-Doors-PlayStore.aab HK-Doors-WhatsApp.apk \
             --target "${{ github.sha }}" \
             --title "HK Doors Android App (version 1.${{ github.run_number }})" \
-            --notes "Phone mein HK-Doors.apk download kar ke install karein. Google Play ke liye HK-Doors-PlayStore.aab. build:${{ github.run_number }}"
+            --notes "Phone mein HK-Doors.apk download kar ke install karein. Google Play ke liye HK-Doors-PlayStore.aab. WhatsApp se order khud aane ke liye HK-Doors-WhatsApp.apk. build:${{ github.run_number }}"

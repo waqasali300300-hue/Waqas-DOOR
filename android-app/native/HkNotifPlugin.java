@@ -37,8 +37,16 @@ public class HkNotifPlugin extends Plugin {
     String flat = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
     ComponentName cn = new ComponentName(c, HkNotifService.class);
     boolean on = flat != null && (flat.contains(cn.flattenToString()) || flat.contains(cn.flattenToShortString()));
+    boolean has = false;
+    try {
+      c.getPackageManager().getServiceInfo(cn, 0);
+      has = true;
+    } catch (Exception e) {
+      // this copy of the app has no listener (the plain APK)
+    }
     JSObject r = new JSObject();
-    r.put("enabled", on);
+    r.put("enabled", on && has);
+    r.put("available", has);
     call.resolve(r);
   }
 

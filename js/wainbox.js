@@ -64,13 +64,16 @@
   window.openWaInbox=async function(){
     await pull();
     let l=load().filter(x=>!x.done).sort((a,b)=>b.time-a.time);
-    let P=plugin(),on=false;
-    if(P){try{on=(await P.isEnabled()).enabled;}catch(e){}}
+    let P=plugin(),on=false,has=!!P;
+    if(P){try{let st=await P.isEnabled();on=st.enabled;has=st.available!==false;}catch(e){}}
     let m=document.getElementById('hkWaBox');
     if(!m){m=document.createElement('div');m.className='modal';m.id='hkWaBox';
       m.innerHTML=`<div class="modal-box" style="max-width:520px;"><div class="modal-head"><span>📥 WhatsApp Orders</span> <button class="modal-close" onclick="closeModal('hkWaBox')">✕</button></div><div class="modal-body" id="hkWaBoxB"></div></div>`;
       document.body.appendChild(m);}
-    let setup=P?(on?`<div class="hk-wa-on">✅ WhatsApp se order khud aa rahe hain</div>`
+    let setup=P&&!has?`<div class="hk-wa-setup"><b>📲 Is ke liye "WhatsApp wali" app chahiye</b>
+          <p>Ye wahi app hai, bas WhatsApp ke order khud parhne ki sahulat ke saath — data aur hisaab sab wahi rahega. Kuch phone (Play Protect) notification parhne wali app ko rok dete hain; agar wo install na ho to yahi app chalti rahegi — tab WhatsApp mein message Copy karein → 🎤 Bolo → 📋 Paste.</p>
+          <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="hkOpenWaApk()">⬇️ WhatsApp wali app</button></div>`
+      :P?(on?`<div class="hk-wa-on">✅ WhatsApp se order khud aa rahe hain</div>`
         :`<div class="hk-wa-setup"><b>🔔 Order khud aane ke liye ek dafa ijazat dein</b>
           <p>Neeche button dabayein → <b>HK Doors</b> ko ON karein → wapas aa jayein. App sirf order aur paise wale messages rakhti hai, baqi foran chhor deti hai, aur sab isi phone par rehta hai.</p>
           <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="hkWaAllow()">🔔 Ijazat dein</button></div>`)
@@ -104,6 +107,11 @@
     if(window.renderHome)renderHome();
   };
   window.hkWaDrop=function(id){let l=load(),x=l.find(y=>y.id===id);if(x){x.done=true;store(l);}openWaInbox();if(window.renderHome)renderHome();};
+  window.hkOpenWaApk=function(){
+    let u='https://github.com/waqasali300300-hue/Waqas-DOOR/releases/download/apk-latest/HK-Doors-WhatsApp.apk';
+    if(window.hkOpenOutside)return hkOpenOutside(u);
+    window.open(u,'_blank');
+  };
   window.hkWaAllow=async function(){let P=plugin();if(P){try{await P.openSettings();}catch(e){}}};
 
   // ── Paste on the Bolo page ──
