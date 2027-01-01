@@ -2212,6 +2212,12 @@ test('whatsapp orders arrive by themselves: only order/money messages kept, matc
     let out={kept:JSON.parse(localStorage.getItem('hk_wa_inbox')).map(x=>[x.who,x.kind,x.partyId]),
       setup:/Ijazat dein/.test(box),noPrivate:!/khana/.test(box)&&!/shaadi/.test(box)};
     hkWaAllow();await wait(20);out.settings=!!window._opened;
+    // The plain APK (no listener in it) points to the WhatsApp APK instead.
+    Capacitor.Plugins.HkNotif.isEnabled=async()=>({enabled:false,available:false});
+    let got='';window.hkOpenOutside=u=>{got=u;};
+    await openWaInbox();await wait(30);out.plain=/WhatsApp wali/.test(document.getElementById('hkWaBoxB').innerText);
+    hkOpenWaApk();out.waUrl=got.endsWith('/HK-Doors-WhatsApp.apk');
+    Capacitor.Plugins.HkNotif.isEnabled=async()=>({enabled:false,available:true});
     // A live message while the app is open.
     hkWaTake([{title:'Bilal',text:'Bilal: advance 5000 de diye',time:6}]);
     renderAll();await wait(30);out.home=document.getElementById('hmAttention').innerText.match(/(\d+) naye order/)?.[1];
@@ -2227,6 +2233,7 @@ test('whatsapp orders arrive by themselves: only order/money messages kept, matc
   });
   assert.deepStrictEqual(r.kept,[['Aziz','order',1],['+92 300 1112223','payment',1],['Saleem','order',null]]);
   assert.strictEqual(r.setup,true);assert.strictEqual(r.noPrivate,true);assert.strictEqual(r.settings,true);
+  assert.strictEqual(r.plain,true);assert.strictEqual(r.waUrl,true);
   assert.strictEqual(r.home,'4');
   assert.deepStrictEqual(r.bolo,['order:1:39x5,33x10']);
   assert.strictEqual(r.pasteBtn,true);

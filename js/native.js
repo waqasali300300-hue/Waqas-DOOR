@@ -10,7 +10,7 @@
 // In a normal browser this file only adds the "Android App (APK)" menu item.
 (function(){
   const PUBLIC_BASE='https://waqasali300300-hue.github.io/Waqas-DOOR/';
-  const APK_URL='https://github.com/waqasali300300-hue/Waqas-DOOR/releases/download/apk-latest/HK-Doors.apk';
+  const APK_URL='https://github.com/waqasali300300-hue/Waqas-DOOR/releases/download/apk-latest/'+(window.HK_WA_APK?'HK-Doors-WhatsApp.apk':'HK-Doors.apk');
   const RELEASE_API='https://api.github.com/repos/waqasali300300-hue/Waqas-DOOR/releases/tags/apk-latest';
   let cap=window.Capacitor;
   let native=!!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform());
@@ -90,6 +90,7 @@
   function external(url){
     try{let u=new URL(url,location.href);return u.origin!==location.origin;}catch(e){return false;}
   }
+  window.hkOpenOutside=url=>openOutside(url);
   function openOutside(url){
     let l=P().AppLauncher;
     if(l)l.openUrl({url}).catch(()=>{location.href=url;});
