@@ -118,7 +118,7 @@
   window.hkSessPaste=async function(){
     let ta=document.getElementById('hkSsKb');if(!ta)return;
     try{
-      let t=await navigator.clipboard.readText();
+      let t=await readClip();
       if(!t||!t.trim())throw 0;
       ta.value=(ta.value&&!/\n\s*$/.test(ta.value)?ta.value+'\n':ta.value)+t.trim()+'\n';
       window.hkSessReadKb&&hkSessReadKb();
@@ -129,6 +129,53 @@
     if(tools&&!document.getElementById('hkSsPaste'))tools.insertAdjacentHTML('beforeend','<button id="hkSsPaste" onclick="hkSessPaste()">📋 Paste</button>');
   });
 
+  // ── Copy in WhatsApp → open the app: it offers what was copied ──
+  async function readClip(){
+    let C=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Clipboard;
+    if(window.hkNative&&C){let r=await C.read();return (r&&r.value)||'';}
+    return await navigator.clipboard.readText();
+  }
+  // "[2/1/27, 9:23 PM] Aziz: 39 ke 5 darwaze" (several messages copied) → who + text.
+  function fromCopy(raw){
+    let who='',lines=[];
+    String(raw).replace(/\r/g,'').split('\n').forEach(l=>{
+      let m=l.match(/^\[[^\]]{4,30}\]\s*([^:]{1,40}):\s*(.*)$/);
+      if(m){who=who||m[1].trim();if(m[2].trim())lines.push(m[2].trim());}
+      else if(l.trim())lines.push(l.trim());
+    });
+    return {who,msg:lines.join('\n')};
+  }
+  function clipKey(t){let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h);}
+  let clipBusy=false;
+  async function checkClip(){
+    if(clipBusy||!window.hkNative||document.getElementById('hkSess')||document.getElementById('hkClipCard'))return;
+    clipBusy=true;
+    try{
+      let raw=(await readClip()||'').trim();
+      if(!raw||raw.length>1500)return;
+      let k=clipKey(raw);if(localStorage.getItem('hk_clip_last')===k)return;
+      localStorage.setItem('hk_clip_last',k);       // offered once, whatever is chosen
+      let {who,msg}=fromCopy(raw),m=meaning(msg);
+      if(!m)return;                                 // not about orders or money
+      let p=who?partyOf(who):null;
+      window._hkClip={who,msg,kind:m.kind,partyId:p?p.id:null};
+      let c=document.createElement('div');c.id='hkClipCard';c.className='hk-clip-card';
+      c.innerHTML=`<div class="hk-clip-h">📥 WhatsApp se copy kiya hua mila${p?' — <b>'+esc(p.name)+'</b>':''}</div>
+        <div class="hk-wa-text">${esc(msg.length>160?msg.slice(0,160)+'…':msg)}</div>
+        <div class="hk-k2-btns"><button class="btn btn-success btn-sm" onclick="hkClipUse()">✅ Daal do</button><button class="btn btn-outline btn-sm" onclick="hkClipClose()">✕ Nahi</button></div>`;
+      document.body.appendChild(c);
+    }catch(e){}finally{clipBusy=false;}
+  }
+  window.hkCheckClip=checkClip;
+  window.hkClipClose=()=>{let c=document.getElementById('hkClipCard');if(c)c.remove();};
+  window.hkClipUse=async function(){
+    let x=window._hkClip;hkClipClose();if(!x||!window.hkSessionStart)return;
+    hkSessionStart();await wait(120);
+    let ta=document.getElementById('hkSsKb');
+    if(ta){ta.value=withName(x).replace(/\r/g,'')+'\n';window.hkSessReadKb&&hkSessReadKb();}
+    let f=document.getElementById('hkSsFlash');if(f)f.textContent='📥 WhatsApp se copy kiya hua — check kar ke Save';
+  };
+
   // ── Home note, menu, start-up ──
   (window.hkAttentionSources=window.hkAttentionSources||[]).push(()=>{
     let n=load().filter(x=>!x.done).length;
@@ -138,6 +185,11 @@
     obs.observe(document.body,{childList:true,subtree:false});
     let a=document.querySelector('.drawer-item[data-tab="tabOrders"]');
     if(a&&!document.getElementById('hkWaBtn'))a.insertAdjacentHTML('afterend','<button class="drawer-item" id="hkWaBtn" onclick="openWaInbox();closeDrawer();"><span class="t-icon">📥</span>WhatsApp Orders</button>');
+    if(window.hkNative){
+      let A=window.Capacitor&&Capacitor.Plugins.App;
+      if(A&&A.addListener){try{A.addListener('resume',()=>setTimeout(checkClip,700));}catch(e){}}
+      setTimeout(checkClip,1500);
+    }
     let P=plugin();
     if(P){
       try{P.addListener('waMessage',d=>take([d]));}catch(e){}

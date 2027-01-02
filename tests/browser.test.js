@@ -2239,6 +2239,35 @@ test('whatsapp orders arrive by themselves: only order/money messages kept, matc
   assert.strictEqual(r.pasteBtn,true);
 });
 
+test('copy in whatsapp, open the app: the copied order is offered once and goes to the Bolo page; plain text is ignored',async page=>{
+  const r=await page.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    parties=[{id:1,name:'Aziz',phone:'0300-1112223'}];orders=[];saveAll();
+    localStorage.removeItem('hk_clip_last');
+    let clip='';window.hkNative=true;
+    window.Capacitor={isNativePlatform:()=>true,Plugins:{Clipboard:{read:async()=>({value:clip,type:'text/plain'})}}};
+    let out={};
+    clip='Kal milte hain inshallah';await hkCheckClip();out.plain=!document.getElementById('hkClipCard');
+    // Several messages copied: WhatsApp adds date and name.
+    clip='[2/1/27, 9:23 PM] Aziz: Bhai 39 ke 5 darwaze\n[2/1/27, 9:24 PM] Aziz: aur 33 ke 10';
+    await hkCheckClip();let c=document.getElementById('hkClipCard');
+    out.card=[!!c,c&&/Aziz/.test(c.innerText),c&&!/9:23/.test(c.innerText)];
+    await hkClipUse();await wait(1600);
+    out.bolo=hkSessItems().map(x=>x.t+':'+x.party+':'+(x.doors||[]).map(d=>d.w+'x'+d.qty).join(','));
+    out.gone=!document.getElementById('hkClipCard');
+    hkSessClose();
+    await hkCheckClip();out.once=!document.getElementById('hkClipCard');
+    // One message copied (no name): still offered.
+    clip='payment 20 hazar bhej di';await hkCheckClip();out.single=!!document.getElementById('hkClipCard');hkClipClose();
+    window.hkNative=false;delete window.Capacitor;
+    return out;
+  });
+  assert.strictEqual(r.plain,true);
+  assert.deepStrictEqual(r.card,[true,true,true]);
+  assert.deepStrictEqual(r.bolo,['order:1:39x5,33x10']);
+  assert.strictEqual(r.gone,true);assert.strictEqual(r.once,true);assert.strictEqual(r.single,true);
+});
+
 test('voice order: sizes spoken one after another fill the order form, nothing saved',async page=>{
   const r=await page.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
